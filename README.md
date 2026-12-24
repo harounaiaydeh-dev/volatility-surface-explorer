@@ -13,7 +13,7 @@ The app is for learning and analysis. It does not place trades or give investmen
 ## Use cases
 
 ### UC1: Price an option
-- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error.
+- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error, and show Black-Scholes Greeks, labelled as such. Rates and volatility are entered as percentages.
 - **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
 
 ### UC2: Load an options chain
@@ -87,6 +87,7 @@ volatility-surface-explorer/
       solve_implied_vol/
       build_surface/
     interface_adapters/
+      view_model.py             ViewModel (observable state)
       price_option/
       load_chain/
       build_surface/
@@ -211,7 +212,7 @@ mypy src
 
 - [x] **Milestone 0, setup:** project skeleton, `pyproject.toml`, pytest, Ruff, mypy, architecture test
 - [x] **Milestone 1, pricing:** Black-Scholes, Greeks, Monte Carlo, known-value tests
-- [ ] **Milestone 2, first screen:** UC1 working from form to result
+- [x] **Milestone 2, first screen:** UC1 working from form to result
 - [ ] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
 - [ ] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
 - [ ] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
