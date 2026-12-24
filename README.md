@@ -169,7 +169,7 @@ SciPy is used outside `domain`, for surface interpolation (behind `SurfaceInterp
 
 ## Setup
 
-These commands apply once Milestone 0 is complete.
+Requires Python 3.11 or newer.
 
 ```bash
 git clone <your-repo-url>
@@ -207,7 +207,7 @@ mypy src
 
 ## Roadmap
 
-- [ ] **Milestone 0, setup:** project skeleton, `pyproject.toml`, pytest, Ruff, mypy, architecture test
+- [x] **Milestone 0, setup:** project skeleton, `pyproject.toml`, pytest, Ruff, mypy, architecture test
 - [ ] **Milestone 1, pricing:** Black-Scholes, Greeks, Monte Carlo, known-value tests
 - [ ] **Milestone 2, first screen:** UC1 working from form to result
 - [ ] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests

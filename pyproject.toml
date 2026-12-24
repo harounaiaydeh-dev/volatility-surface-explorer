@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "volatility-surface-explorer"
+version = "0.1.0"
+description = "Prices options, solves for implied volatility and draws the result as an interactive 3D surface."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Haroun Aiaydeh" }]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "PySide6>=6.6",
+    "pyqtgraph>=0.13",
+    "PyOpenGL>=3.1",
+    "yfinance>=0.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vol_surface"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib --strict-markers"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+
+# These libraries ship without complete type information.
+[[tool.mypy.overrides]]
+module = ["pyqtgraph.*", "OpenGL.*", "scipy.*", "yfinance.*"]
+ignore_missing_imports = true
