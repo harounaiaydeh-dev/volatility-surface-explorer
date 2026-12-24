@@ -60,6 +60,7 @@ volatility-surface-explorer/
   src/vol_surface/
     domain/
       option.py                 OptionContract, OptionType, OptionQuote
+      chain.py                  OptionsChain
       market.py                 MarketInputs (spot, rate, dividend yield)
       greeks.py                 Greeks
       surface.py                VolatilitySurface
@@ -97,6 +98,7 @@ volatility-surface-explorer/
       cached_gateway.py
       sqlite_chain_cache.py
       demo_gateway.py           Offline sample data
+      expiry.py                 Expiry dates to years
       scipy_interpolator.py     Implements SurfaceInterpolator
     view/
       main_window.py
@@ -190,6 +192,8 @@ Run without an internet connection:
 python -m vol_surface.app.main --demo
 ```
 
+Demo mode has one made-up ticker, `DEMO`, plus `NOOPT`, which shows what a ticker without options looks like.
+
 Run the checks:
 
 ```bash
@@ -215,7 +219,7 @@ mypy src
 - [x] **Milestone 1, pricing:** Black-Scholes, Greeks, Monte Carlo, known-value tests
 - [x] **Milestone 2, first screen:** UC1 working from form to result
 - [x] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
-- [ ] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
+- [x] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
 - [ ] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
 
 ### Stretch goals

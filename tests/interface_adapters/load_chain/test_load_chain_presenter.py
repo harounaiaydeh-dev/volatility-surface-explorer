@@ -1,0 +1,69 @@
+from dataclasses import replace
+from datetime import date, timedelta
+
+import pytest
+
+from vol_surface.interface_adapters.load_chain.presenter import LoadChainPresenter
+from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState
+from vol_surface.interface_adapters.view_model import ViewModel
+from vol_surface.use_cases.load_chain.output_data import (
+    LoadChainOutputData,
+    LoadChainProblem,
+    QuoteOutputData,
+)
+
+OUTPUT = LoadChainOutputData(
+    ticker="ABC",
+    spot=1234.5,
+    rate=0.04,
+    dividend_yield=0.0125,
+    age=timedelta(seconds=5),
+    is_offline_copy=False,
+    quotes=(QuoteOutputData(date(2030, 1, 18), 1200, "put", 9.5, 10, 1500, 0),),
+    removed={"too odd": 2, "too old": 1},
+)
+
+
+def present(output: LoadChainOutputData) -> LoadChainState:
+    view_model = ViewModel(LoadChainState())
+    LoadChainPresenter(view_model).present_success(output)
+    return view_model.state
+
+
+def test_formats_a_chain() -> None:
+    state = present(OUTPUT)
+    assert state == LoadChainState(
+        summary=("ABC at 1,234.50. Assumes a 4.00% interest rate and a 1.25% dividend yield."),
+        removed="Kept 1 of 4 quotes. Removed: 2 too odd; 1 too old.",
+        rows=(("2030-01-18", "1,200.00", "Put", "9.50", "10.00", "1,500", "0"),),
+    )
+    assert len(state.rows[0]) == len(COLUMNS)
+
+
+@pytest.mark.parametrize(
+    ("age", "text"),
+    [
+        (timedelta(seconds=59), ""),
+        (timedelta(minutes=1), "Showing data saved 1 minute ago."),
+        (timedelta(minutes=119), "Showing data saved 1 hour ago."),
+        (timedelta(days=3, hours=5), "Showing data saved 3 days ago."),
+    ],
+)
+def test_tells_the_user_how_old_the_data_is(age: timedelta, text: str) -> None:
+    assert present(replace(OUTPUT, age=age)).notice == text
+
+
+def test_offline_copy_is_always_announced() -> None:
+    assert "Could not reach" in present(replace(OUTPUT, is_offline_copy=True)).notice
+
+
+def test_explains_an_empty_result() -> None:
+    assert "market is closed" in present(replace(OUTPUT, quotes=())).removed
+
+
+@pytest.mark.parametrize("problem", LoadChainProblem)
+def test_every_problem_has_a_message(problem: LoadChainProblem) -> None:
+    view_model = ViewModel(LoadChainState())
+    LoadChainPresenter(view_model).present_failure("XYZ", problem)
+    assert view_model.state.error
+    assert "{" not in view_model.state.error

@@ -1,0 +1,76 @@
+"""Made-up options chains for use without a connection."""
+
+import math
+from collections.abc import Callable
+from datetime import datetime, timedelta
+
+from vol_surface.data_access.expiry import years_to_expiry
+from vol_surface.domain.chain import OptionsChain
+from vol_surface.domain.market import MarketInputs
+from vol_surface.domain.option import OptionContract, OptionQuote, OptionType
+from vol_surface.domain.pricing.black_scholes import BlackScholes
+from vol_surface.use_cases.gateways import (
+    LoadedChain,
+    NoOptionsError,
+    OptionsChainGateway,
+    UnknownTickerError,
+)
+
+DEMO_TICKER = "DEMO"
+NO_OPTIONS_TICKER = "NOOPT"  # shows what a ticker without options looks like
+
+_SPOT = 100.0
+_RATE = 0.04
+_DIVIDEND_YIELD = 0.01
+_EXPIRY_DAYS = (14, 30, 60, 91, 182, 365, 730)
+_STRIKES = range(50, 155, 5)
+
+
+def demo_volatility(strike: float, years: float) -> float:
+    """A typical equity shape: higher for low strikes, and flatter for later expiries."""
+    x = math.log(strike / _SPOT) / math.sqrt(years + 0.25)
+    return 0.22 - 0.10 * x + 0.12 * x * x
+
+
+class DemoGateway(OptionsChainGateway):
+    """Prices follow `demo_volatility`, with some bad quotes mixed in for the filters to find."""
+
+    def __init__(self, clock: Callable[[], datetime]) -> None:
+        self._clock = clock
+        self._model = BlackScholes()
+
+    def load(self, ticker: str) -> LoadedChain:
+        if ticker == NO_OPTIONS_TICKER:
+            raise NoOptionsError(ticker)
+        if ticker != DEMO_TICKER:
+            raise UnknownTickerError(ticker)
+
+        now = self._clock()
+        quotes: list[OptionQuote] = []
+        for days in _EXPIRY_DAYS:
+            expiry = (now + timedelta(days=days)).date()
+            years = years_to_expiry(expiry, now)
+            for strike in _STRIKES:
+                for option_type in OptionType:
+                    contract = OptionContract(float(strike), years, option_type)
+                    price = self._price(contract)
+                    # Trading thins out away from the current price.
+                    volume = int(2000 * math.exp(-(((strike - _SPOT) / 20) ** 2)))
+                    bid, ask = _spread_around(price, len(quotes))
+                    quotes.append(OptionQuote(contract, expiry, bid, ask, volume, volume * 3))
+        return LoadedChain(OptionsChain(ticker, _SPOT, _DIVIDEND_YIELD, now, tuple(quotes)))
+
+    def _price(self, contract: OptionContract) -> float:
+        volatility = demo_volatility(contract.strike, contract.time_to_expiry)
+        market = MarketInputs(_SPOT, _RATE, _DIVIDEND_YIELD)
+        return self._model.price(contract, market, volatility).value
+
+
+def _spread_around(price: float, index: int) -> tuple[float, float]:
+    """A bid and ask in whole cents. Some positions in the chain get a bad quote."""
+    half_spread = max(0.01, 0.01 * price)
+    if index % 29 == 0:  # nobody is quoting seriously
+        half_spread = 0.6 * price
+    if index % 37 == 0:  # left over from when the price was far lower
+        price *= 0.5
+    return max(round(price - half_spread, 2), 0.0), round(price + half_spread, 2)
