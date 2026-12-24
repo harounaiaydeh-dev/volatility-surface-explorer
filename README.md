@@ -69,6 +69,7 @@ volatility-surface-explorer/
                                 PriceEstimate
         black_scholes.py
         monte_carlo.py
+        bounds.py               No-arbitrage price bounds
       solvers/
         volatility_solver.py    VolatilitySolver (interface)
         newton.py
@@ -213,7 +214,7 @@ mypy src
 - [x] **Milestone 0, setup:** project skeleton, `pyproject.toml`, pytest, Ruff, mypy, architecture test
 - [x] **Milestone 1, pricing:** Black-Scholes, Greeks, Monte Carlo, known-value tests
 - [x] **Milestone 2, first screen:** UC1 working from form to result
-- [ ] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
+- [x] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
 - [ ] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
 - [ ] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
 
