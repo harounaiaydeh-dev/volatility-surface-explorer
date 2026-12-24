@@ -63,8 +63,10 @@ volatility-surface-explorer/
       market.py                 MarketInputs (spot, rate, dividend yield)
       greeks.py                 Greeks
       surface.py                VolatilitySurface
+      validation.py             Shared input checks
       pricing/
-        pricing_model.py        PricingModel, GreeksCalculator (interfaces)
+        pricing_model.py        PricingModel, GreeksCalculator (interfaces),
+                                PriceEstimate
         black_scholes.py
         monte_carlo.py
       solvers/
@@ -208,7 +210,7 @@ mypy src
 ## Roadmap
 
 - [x] **Milestone 0, setup:** project skeleton, `pyproject.toml`, pytest, Ruff, mypy, architecture test
-- [ ] **Milestone 1, pricing:** Black-Scholes, Greeks, Monte Carlo, known-value tests
+- [x] **Milestone 1, pricing:** Black-Scholes, Greeks, Monte Carlo, known-value tests
 - [ ] **Milestone 2, first screen:** UC1 working from form to result
 - [ ] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
 - [ ] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
