@@ -1,1 +1,225 @@
-# volatility-surface-explorer
+# Volatility Surface Explorer
+
+A desktop app that prices options, solves for the volatility the market is implying, and draws the result as an interactive 3D surface.
+
+> **Status:** in development. See the [roadmap](#roadmap) for what is finished.
+
+## What it does
+
+Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes with a Monte Carlo simulation and shows the Greeks.
+
+The app is for learning and analysis. It does not place trades or give investment advice.
+
+## Use cases
+
+### UC1: Price an option
+- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error.
+- **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
+
+### UC2: Load an options chain
+- **Main flow:** The user enters a ticker. The app fetches the chain, filters out bad quotes, and lists what remains along with how many quotes were removed and why.
+- **Error cases:** Unknown ticker; a ticker with no listed options; no connection (saved data is used if available, and the user is told how old it is).
+
+### UC3: Solve for implied volatility
+- **Main flow:** Given an option's market price, the app finds the volatility that makes the model price match it.
+- **Error cases:** A price outside the no-arbitrage bounds, which has no solution; a solver that does not converge. Either way the option is skipped and reported, never plotted as a guess.
+
+### UC4: View the volatility surface
+- **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D.
+- **Error cases:** Too few valid quotes or expiries to build a surface.
+
+## Architecture
+
+The project uses Clean Architecture. Source code dependencies point inward only.
+
+```
+View  ->  Controller  ->  Input Boundary  <-  Interactor  ->  Domain
+                                                  |
+View  <-  ViewModel  <-  Presenter  ->  Output Boundary
+                                                  |
+                                        Gateway interface
+                                                  ^
+                              Market data / cache implementation
+```
+
+| Layer | Contains | May import |
+|-------|----------|------------|
+| `domain` | Entities, pricing models, solvers, surface | Standard library, NumPy |
+| `use_cases` | Interactors, boundaries, input/output data, gateway interfaces | `domain` |
+| `interface_adapters` | Controllers, presenters, view models | `use_cases` |
+| `data_access` | Market data, cache and interpolation implementations | `use_cases`, `domain`, external libraries |
+| `view` | Windows, forms, charts | `interface_adapters`, PySide6, PyQtGraph |
+| `app` | Entry point that wires everything together | Everything |
+
+**The rule to protect:** `domain` and `use_cases` never import PySide6, PyQtGraph, yfinance or SQLite. An automated test checks this.
+
+### Project layout
+
+```
+volatility-surface-explorer/
+  src/vol_surface/
+    domain/
+      option.py                 OptionContract, OptionType, OptionQuote
+      market.py                 MarketInputs (spot, rate, dividend yield)
+      greeks.py                 Greeks
+      surface.py                VolatilitySurface
+      pricing/
+        pricing_model.py        PricingModel, GreeksCalculator (interfaces)
+        black_scholes.py
+        monte_carlo.py
+      solvers/
+        volatility_solver.py    VolatilitySolver (interface)
+        newton.py
+        bisection.py
+        fallback.py             Newton first, then bisection
+      filters/
+        quote_filter.py         QuoteFilter (interface)
+        liquidity.py
+        spread.py
+        arbitrage_bounds.py
+    use_cases/
+      gateways.py               OptionsChainGateway, ChainCache,
+                                SurfaceInterpolator (interfaces)
+      price_option/
+      load_chain/
+      solve_implied_vol/
+      build_surface/
+    interface_adapters/
+      price_option/
+      load_chain/
+      build_surface/
+    data_access/
+      yfinance_gateway.py
+      cached_gateway.py
+      sqlite_chain_cache.py
+      demo_gateway.py           Offline sample data
+      scipy_interpolator.py     Implements SurfaceInterpolator
+    view/
+      main_window.py
+      pricing_view.py
+      chain_view.py
+      surface_view.py
+      worker.py                 Runs slow work off the UI thread
+    app/
+      main.py
+  tests/                        Mirrors src/
+  pyproject.toml
+  README.md
+```
+
+Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `OutputBoundary` and `OutputData`.
+
+### SOLID in this project
+
+| Principle | How it applies |
+|-----------|----------------|
+| **Single Responsibility** | Pricing, solving, filtering and drawing are separate classes. `SurfaceView` draws a surface and does not calculate one. |
+| **Open/Closed** | A binomial tree model is added by writing a new `PricingModel`, without editing the interactors. New filters work the same way. |
+| **Liskov Substitution** | Every `OptionsChainGateway` returns the same types and raises the same errors, so `DemoGateway` can stand in for the live one. Shared contract tests check this. |
+| **Interface Segregation** | `PricingModel` only prices. Greeks sit behind a separate `GreeksCalculator`, so a model without them is not forced to fake them. |
+| **Dependency Inversion** | Interactors receive interfaces through their constructors. Only `app/main.py` knows the concrete classes. |
+
+### Design patterns
+- **Strategy:** interchangeable pricing models, solvers and filters
+- **Decorator:** `CachedGateway` wraps another gateway and adds caching
+- **Observer:** views update when their view model changes
+
+## The math
+
+**Black-Scholes** with continuous dividend yield `q`:
+
+```
+d1   = [ln(S/K) + (r - q + sigma^2 / 2) * T] / (sigma * sqrt(T))
+d2   = d1 - sigma * sqrt(T)
+
+Call = S * e^(-qT) * N(d1) - K * e^(-rT) * N(d2)
+Put  = K * e^(-rT) * N(-d2) - S * e^(-qT) * N(-d1)
+```
+
+**Monte Carlo** simulates the price at expiry, then discounts the average payoff:
+
+```
+S_T = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z),   Z ~ N(0, 1)
+```
+
+**Implied volatility** is the `sigma` that solves `ModelPrice(sigma) = MarketPrice`. Newton's method is fast because vega is its derivative, but it becomes unstable when vega is close to zero. The solver then falls back to bisection, which is slower but reliable once the root is bracketed.
+
+**Surface:** volatilities are placed on a grid of log-moneyness, `ln(K/F)` with `F = S * e^((r - q)T)`, and time to expiry. Interpolation across expiries uses total variance, `sigma^2 * T`.
+
+### Assumptions and limits
+- Black-Scholes prices **European** options, but US single-stock options are **American** and can be exercised early. The surface uses out-of-the-money options, where the early exercise premium is usually smaller. A binomial tree model is planned to handle it properly.
+- Interest rate and dividend yield are treated as constant.
+- Free market data may be delayed or stale, which is why quotes are filtered before solving.
+- The interpolated surface is not guaranteed to be arbitrage-free.
+
+## Tech stack
+
+| Purpose | Tool |
+|---------|------|
+| Language | Python 3.11+ |
+| Desktop UI | PySide6 (Qt) |
+| 2D and 3D charts | PyQtGraph with PyOpenGL |
+| Numerics | NumPy, SciPy |
+| Market data | yfinance (unofficial, so it sits behind a gateway and can be replaced) |
+| Local cache | SQLite |
+| Tests | pytest |
+| Code quality | Ruff, mypy |
+
+SciPy is used outside `domain`, for surface interpolation (behind `SurfaceInterpolator`) and for checking results in tests.
+
+## Setup
+
+These commands apply once Milestone 0 is complete.
+
+```bash
+git clone <your-repo-url>
+cd volatility-surface-explorer
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+python -m vol_surface.app.main
+```
+
+Run without an internet connection:
+
+```bash
+python -m vol_surface.app.main --demo
+```
+
+Run the checks:
+
+```bash
+pytest
+ruff check .
+mypy src
+```
+
+## Testing
+
+- **Known value:** with `S = 100, K = 100, r = 5%, q = 0, sigma = 20%, T = 1`, the call is about `10.4506` and the put about `5.5735`.
+- **Put-call parity:** `Call - Put = S * e^(-qT) - K * e^(-rT)` holds across many inputs.
+- **Greeks:** formulas match finite-difference estimates.
+- **Monte Carlo:** with a fixed seed, the price lands within three standard errors of Black-Scholes.
+- **Implied volatility round trip:** price an option at a known volatility, solve it back, and recover the same number.
+- **Solver fallback:** very low vega cases reach bisection and still converge.
+- **Interactors:** tested with in-memory gateways and fake presenters, with no network or UI.
+- **Architecture:** a test fails if an inner layer imports an outer one.
+
+## Roadmap
+
+- [ ] **Milestone 0, setup:** project skeleton, `pyproject.toml`, pytest, Ruff, mypy, architecture test
+- [ ] **Milestone 1, pricing:** Black-Scholes, Greeks, Monte Carlo, known-value tests
+- [ ] **Milestone 2, first screen:** UC1 working from form to result
+- [ ] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
+- [ ] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
+- [ ] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
+
+### Stretch goals
+1. Binomial tree model for American options
+2. Monte Carlo variance reduction, with the improvement measured
+3. C++ Monte Carlo engine, with a benchmark against NumPy
+4. SVI fit for a smoother surface
+
+## Author
+
+Haroun Aiaydeh
