@@ -1,9 +1,11 @@
 """Interfaces the use cases need from the outside world, and the errors they may raise."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from vol_surface.domain.chain import OptionsChain
+from vol_surface.domain.surface import VolatilityPoint, VolatilitySurface
 
 
 class MarketDataError(Exception):
@@ -46,3 +48,12 @@ class ChainCache(ABC):
     @abstractmethod
     def put(self, chain: OptionsChain) -> None:
         """Save the chain, replacing any earlier one for the same ticker."""
+
+
+class SurfaceInterpolator(ABC):
+    @abstractmethod
+    def interpolate(self, points: Sequence[VolatilityPoint]) -> VolatilitySurface:
+        """Fit a surface through the points, without extrapolating beyond them.
+
+        Needs at least two expiries, each with at least two different strikes.
+        """

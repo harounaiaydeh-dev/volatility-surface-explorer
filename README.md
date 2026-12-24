@@ -2,7 +2,7 @@
 
 A desktop app that prices options, solves for the volatility the market is implying, and draws the result as an interactive 3D surface.
 
-> **Status:** in development. See the [roadmap](#roadmap) for what is finished.
+> **Status:** all planned milestones are finished. See the [roadmap](#roadmap) for stretch goals.
 
 ## What it does
 
@@ -63,7 +63,7 @@ volatility-surface-explorer/
       chain.py                  OptionsChain
       market.py                 MarketInputs (spot, rate, dividend yield)
       greeks.py                 Greeks
-      surface.py                VolatilitySurface
+      surface.py                VolatilityPoint, VolatilitySurface
       validation.py             Shared input checks
       pricing/
         pricing_model.py        PricingModel, GreeksCalculator (interfaces),
@@ -84,12 +84,14 @@ volatility-surface-explorer/
     use_cases/
       gateways.py               OptionsChainGateway, ChainCache,
                                 SurfaceInterpolator (interfaces)
+      filtered_chain.py         Loading and filtering, shared by two use cases
       price_option/
       load_chain/
-      solve_implied_vol/
+      solve_implied_vol/        Called by build_surface, not by a screen
       build_surface/
     interface_adapters/
       view_model.py             ViewModel (observable state)
+      chain_text.py             Wording shared by the chain and surface screens
       price_option/
       load_chain/
       build_surface/
@@ -105,6 +107,10 @@ volatility-surface-explorer/
       pricing_view.py
       chain_view.py
       surface_view.py
+      surface_plot.py           3D surface chart
+      smile_plot.py             2D smile chart
+      ticker_bar.py             Ticker box that runs a task in the background
+      style.py                  Colours and small helpers
       worker.py                 Runs slow work off the UI thread
     app/
       main.py
@@ -113,7 +119,7 @@ volatility-surface-explorer/
   README.md
 ```
 
-Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `OutputBoundary` and `OutputData`.
+Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `OutputBoundary` and `OutputData`. The exception is `solve_implied_vol`, which returns its output to `build_surface` and so has no `OutputBoundary`.
 
 ### SOLID in this project
 
@@ -150,13 +156,15 @@ S_T = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z),   Z ~ N(0, 1)
 
 **Implied volatility** is the `sigma` that solves `ModelPrice(sigma) = MarketPrice`. Newton's method is fast because vega is its derivative, but it becomes unstable when vega is close to zero. The solver then falls back to bisection, which is slower but reliable once the root is bracketed.
 
-**Surface:** volatilities are placed on a grid of log-moneyness, `ln(K/F)` with `F = S * e^((r - q)T)`, and time to expiry. Interpolation across expiries uses total variance, `sigma^2 * T`.
+**Surface:** volatilities are placed on a grid of log-moneyness, `ln(K/F)` with `F = S * e^((r - q)T)`, and time to expiry. Interpolation across expiries uses total variance, `sigma^2 * T`. The surface is not extended beyond the strikes the market quotes, so its edges are uneven.
 
 ### Assumptions and limits
 - Black-Scholes prices **European** options, but US single-stock options are **American** and can be exercised early. The surface uses out-of-the-money options, where the early exercise premium is usually smaller. A binomial tree model is planned to handle it properly.
 - Interest rate and dividend yield are treated as constant.
 - Free market data may be delayed or stale, which is why quotes are filtered before solving.
 - The interpolated surface is not guaranteed to be arbitrage-free.
+- Options expiring within a week are left out of the surface, because small price errors move their volatility a lot.
+- The filters judge each quote alone, so a stale price that is still possible in theory can pass and leave a spike.
 
 ## Tech stack
 
@@ -220,7 +228,7 @@ mypy src
 - [x] **Milestone 2, first screen:** UC1 working from form to result
 - [x] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
 - [x] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
-- [ ] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
+- [x] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
 
 ### Stretch goals
 1. Binomial tree model for American options

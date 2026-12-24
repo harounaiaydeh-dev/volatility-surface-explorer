@@ -6,9 +6,9 @@ import pytest
 from vol_surface.interface_adapters.load_chain.presenter import LoadChainPresenter
 from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState
 from vol_surface.interface_adapters.view_model import ViewModel
+from vol_surface.use_cases.filtered_chain import LoadProblem
 from vol_surface.use_cases.load_chain.output_data import (
     LoadChainOutputData,
-    LoadChainProblem,
     QuoteOutputData,
 )
 
@@ -61,8 +61,8 @@ def test_explains_an_empty_result() -> None:
     assert "market is closed" in present(replace(OUTPUT, quotes=())).removed
 
 
-@pytest.mark.parametrize("problem", LoadChainProblem)
-def test_every_problem_has_a_message(problem: LoadChainProblem) -> None:
+@pytest.mark.parametrize("problem", LoadProblem)
+def test_every_problem_has_a_message(problem: LoadProblem) -> None:
     view_model = ViewModel(LoadChainState())
     LoadChainPresenter(view_model).present_failure("XYZ", problem)
     assert view_model.state.error

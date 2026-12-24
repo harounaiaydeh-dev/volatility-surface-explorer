@@ -1,91 +1,45 @@
 """Loads an options chain and removes unreliable quotes."""
 
-from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from datetime import datetime
 
-from vol_surface.domain.filters.quote_filter import QuoteFilter
-from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionQuote
-from vol_surface.use_cases.gateways import (
-    MarketDataUnavailableError,
-    NoOptionsError,
-    OptionsChainGateway,
-    UnknownTickerError,
-)
+from vol_surface.use_cases.filtered_chain import ChainLoadError, FilteredChainLoader
 from vol_surface.use_cases.load_chain.input_boundary import LoadChainInputBoundary
 from vol_surface.use_cases.load_chain.input_data import LoadChainInputData
 from vol_surface.use_cases.load_chain.output_boundary import LoadChainOutputBoundary
-from vol_surface.use_cases.load_chain.output_data import (
-    LoadChainOutputData,
-    LoadChainProblem,
-    QuoteOutputData,
-)
+from vol_surface.use_cases.load_chain.output_data import LoadChainOutputData, QuoteOutputData
 
 
 class LoadChainInteractor(LoadChainInputBoundary):
-    """A quote is counted under the first filter that rejects it, so order matters."""
-
     def __init__(
         self,
         presenter: LoadChainOutputBoundary,
-        gateway: OptionsChainGateway,
-        filters: Sequence[QuoteFilter],
-        rate: float,
+        loader: FilteredChainLoader,
         clock: Callable[[], datetime],
     ) -> None:
         self._presenter = presenter
-        self._gateway = gateway
-        self._filters = filters
-        self._rate = rate
+        self._loader = loader
         self._clock = clock
 
     def execute(self, input_data: LoadChainInputData) -> None:
-        ticker = input_data.ticker.strip().upper()
-        if not ticker:
-            self._presenter.present_failure(ticker, LoadChainProblem.NO_TICKER)
-            return
         try:
-            loaded = self._gateway.load(ticker)
-        except UnknownTickerError:
-            self._presenter.present_failure(ticker, LoadChainProblem.UNKNOWN_TICKER)
+            chain = self._loader.load(input_data.ticker)
+        except ChainLoadError as error:
+            self._presenter.present_failure(error.ticker, error.problem)
             return
-        except NoOptionsError:
-            self._presenter.present_failure(ticker, LoadChainProblem.NO_OPTIONS)
-            return
-        except MarketDataUnavailableError:
-            self._presenter.present_failure(ticker, LoadChainProblem.UNAVAILABLE)
-            return
-
-        chain = loaded.chain
-        market = MarketInputs(chain.spot, self._rate, chain.dividend_yield)
-        kept: list[QuoteOutputData] = []
-        removed: Counter[str] = Counter()
-        for quote in chain.quotes:
-            reason = self._rejection(quote, market)
-            if reason is None:
-                kept.append(_to_output(quote))
-            else:
-                removed[reason] += 1
-
         self._presenter.present_success(
             LoadChainOutputData(
                 ticker=chain.ticker,
-                spot=chain.spot,
-                rate=self._rate,
-                dividend_yield=chain.dividend_yield,
+                spot=chain.market.spot,
+                rate=chain.market.rate,
+                dividend_yield=chain.market.dividend_yield,
                 age=self._clock() - chain.fetched_at,
-                is_offline_copy=loaded.is_offline_copy,
-                quotes=tuple(kept),
-                removed=dict(removed),
+                is_offline_copy=chain.is_offline_copy,
+                quotes=tuple(_to_output(quote) for quote in chain.quotes),
+                removed=chain.removed,
             )
         )
-
-    def _rejection(self, quote: OptionQuote, market: MarketInputs) -> str | None:
-        for quote_filter in self._filters:
-            if not quote_filter.accepts(quote, market):
-                return quote_filter.reason
-        return None
 
 
 def _to_output(quote: OptionQuote) -> QuoteOutputData:

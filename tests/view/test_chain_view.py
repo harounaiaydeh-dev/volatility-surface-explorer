@@ -35,15 +35,15 @@ def open_view() -> Iterator[Open]:
 
 def wait(view: ChainView) -> None:
     for _ in range(500):  # up to 5 seconds, handling Qt events meanwhile
-        if view.load_button.isEnabled():
+        if view.bar.button.isEnabled():
             return
         QTest.qWait(10)
     pytest.fail("the chain did not finish loading")
 
 
 def load(view: ChainView, ticker: str) -> None:
-    view.ticker.setText(ticker)
-    QTest.mouseClick(view.load_button, Qt.MouseButton.LeftButton)
+    view.bar.ticker.setText(ticker)
+    QTest.mouseClick(view.bar.button, Qt.MouseButton.LeftButton)
     wait(view)
 
 
@@ -80,14 +80,14 @@ class BlockingGateway(OptionsChainGateway):
 def test_loading_keeps_the_window_responsive_and_runs_once(open_view: Open) -> None:
     gateway = BlockingGateway()
     view = open_view(gateway)
-    QTest.keyClick(view.ticker, Qt.Key.Key_Return)
-    assert view.progress.isVisible()
-    QTest.keyClick(view.ticker, Qt.Key.Key_Return)  # ignored while loading
+    QTest.keyClick(view.bar.ticker, Qt.Key.Key_Return)
+    assert view.bar.progress.isVisible()
+    QTest.keyClick(view.bar.ticker, Qt.Key.Key_Return)  # ignored while loading
     gateway.release.set()
     wait(view)
     assert len(gateway.threads) == 1
     assert gateway.threads[0] is not threading.main_thread()
-    assert not view.progress.isVisible()
+    assert not view.bar.progress.isVisible()
     assert view.table.rowCount() > 0
 
 

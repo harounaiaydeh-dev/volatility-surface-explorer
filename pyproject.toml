@@ -28,6 +28,10 @@ packages = ["src/vol_surface"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib --strict-markers"
+filterwarnings = [
+    # pyqtgraph 0.14 uses something NumPy 2.5 deprecates. Remove once pyqtgraph is fixed.
+    "ignore:Setting the shape on a NumPy array:DeprecationWarning",
+]
 
 [tool.ruff]
 line-length = 100

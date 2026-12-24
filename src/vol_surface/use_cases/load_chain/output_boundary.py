@@ -2,7 +2,8 @@
 
 from abc import ABC, abstractmethod
 
-from vol_surface.use_cases.load_chain.output_data import LoadChainOutputData, LoadChainProblem
+from vol_surface.use_cases.filtered_chain import LoadProblem
+from vol_surface.use_cases.load_chain.output_data import LoadChainOutputData
 
 
 class LoadChainOutputBoundary(ABC):
@@ -12,4 +13,4 @@ class LoadChainOutputBoundary(ABC):
     def present_success(self, output_data: LoadChainOutputData) -> None: ...
 
     @abstractmethod
-    def present_failure(self, ticker: str, problem: LoadChainProblem) -> None: ...
+    def present_failure(self, ticker: str, problem: LoadProblem) -> None: ...

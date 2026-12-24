@@ -1,0 +1,60 @@
+from datetime import date, timedelta
+
+import pytest
+
+from vol_surface.interface_adapters.build_surface.presenter import BuildSurfacePresenter
+from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
+from vol_surface.interface_adapters.view_model import ViewModel
+from vol_surface.use_cases.build_surface.output_data import (
+    BuildSurfaceOutputData,
+    QuoteUsage,
+    SmileOutputData,
+    SurfaceOutputData,
+)
+from vol_surface.use_cases.filtered_chain import LoadProblem
+
+USAGE = QuoteUsage(used=1200, left_out={"too odd": 2, "too old": 1})
+
+
+def setup() -> tuple[BuildSurfacePresenter, ViewModel[BuildSurfaceState]]:
+    view_model = ViewModel(BuildSurfaceState())
+    return BuildSurfacePresenter(view_model), view_model
+
+
+def test_formats_a_surface_in_percentages() -> None:
+    presenter, view_model = setup()
+    presenter.present_success(
+        BuildSurfaceOutputData(
+            ticker="ABC",
+            spot=50,
+            rate=0.04,
+            dividend_yield=0,
+            age=timedelta(hours=2),
+            is_offline_copy=False,
+            usage=USAGE,
+            surface=SurfaceOutputData((-0.1, 0.1), (0.5, 1), ((0.25, None), (0.5, 0.75))),
+            smiles=(SmileOutputData(date(2030, 1, 18), (45, 55), (0.25, 0.5)),),
+        )
+    )
+    state = view_model.state
+    assert state.summary.startswith("ABC at 50.00")
+    assert state.notice == "Showing data saved 2 hours ago."
+    assert state.usage == "Used 1,200 of 1,203 quotes. Left out: 2 too odd; 1 too old."
+    assert state.surface is not None
+    assert state.surface.volatilities == ((25, None), (50, 75))
+    assert (state.smiles[0].label, state.smiles[0].volatilities) == ("2030-01-18", (25, 50))
+
+
+def test_too_little_data_still_says_what_was_left_out() -> None:
+    presenter, view_model = setup()
+    presenter.present_too_little_data("ABC", USAGE)
+    assert "too few" in view_model.state.error
+    assert "too odd" in view_model.state.usage
+    assert view_model.state.surface is None
+
+
+@pytest.mark.parametrize("problem", LoadProblem)
+def test_load_failures_are_explained(problem: LoadProblem) -> None:
+    presenter, view_model = setup()
+    presenter.present_load_failure("XYZ", problem)
+    assert view_model.state.error

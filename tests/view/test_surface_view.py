@@ -1,0 +1,93 @@
+"""Drives the real screen, wired as in the app, against the demo data."""
+
+import math
+from collections.abc import Iterator
+from datetime import date
+
+import numpy as np
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from vol_surface.app.main import build_surface_view, now
+from vol_surface.data_access.demo_gateway import DemoGateway, demo_volatility
+from vol_surface.view.surface_plot import nice_ticks, triangles
+from vol_surface.view.surface_view import SurfaceView
+
+
+@pytest.fixture
+def view() -> Iterator[SurfaceView]:
+    app = QApplication.instance() or QApplication([])
+    view = build_surface_view(DemoGateway(now), "demo")
+    view.show()
+    app.processEvents()
+    yield view
+    view.close()
+
+
+def build(view: SurfaceView, ticker: str) -> None:
+    view.bar.ticker.setText(ticker)
+    QTest.mouseClick(view.bar.button, Qt.MouseButton.LeftButton)
+    for _ in range(500):  # up to 5 seconds, handling Qt events meanwhile
+        if view.bar.button.isEnabled():
+            return
+        QTest.qWait(10)
+    pytest.fail("the surface did not finish building")
+
+
+def test_recovers_the_volatility_the_demo_prices_were_made_from(view: SurfaceView) -> None:
+    build(view, "demo")
+    surface = view._state.surface
+    assert surface is not None
+    errors = [
+        volatility / 100 - demo_volatility(100 * math.exp(k + 0.03 * years), years)
+        for years, row in zip(surface.years, surface.volatilities, strict=True)
+        for k, volatility in zip(surface.log_moneyness, row, strict=True)
+        if volatility is not None
+    ]
+    assert len(errors) > 1000
+    assert max(map(abs, errors)) < 0.02
+    assert float(np.mean(np.abs(errors))) < 0.003
+
+
+def test_selecting_an_expiry_shows_its_smile(view: SurfaceView) -> None:
+    build(view, "demo")
+    assert view.charts.isVisible()
+    assert view.expiry.count() >= 5
+    first = view.smile.curve.getData()
+    view.expiry.setCurrentIndex(3)
+    strikes, volatilities = view.smile.curve.getData()
+    assert date.fromisoformat(view.expiry.currentText()) > now().date()
+    assert len(strikes) >= 3
+    assert list(volatilities) != list(first[1])
+
+
+def test_errors_replace_the_previous_surface(view: SurfaceView) -> None:
+    build(view, "demo")
+    build(view, "nope")
+    assert "NOPE" in view.error.text()
+    assert not view.charts.isVisible()
+    assert view.expiry.count() == 0
+    assert not view.surface.items
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "expected"),
+    [
+        (0, 10, [0, 2, 4, 6, 8, 10]),
+        (-0.33, 0.21, [-0.2, 0, 0.2]),
+        (17, 18, [17, 17.2, 17.4, 17.6, 17.8, 18]),
+    ],
+)
+def test_nice_ticks(low: float, high: float, expected: list[float]) -> None:
+    assert nice_ticks(low, high) == pytest.approx(expected)
+
+
+def test_triangles_leave_a_hole_around_missing_values() -> None:
+    grid = np.ones((3, 3))
+    assert len(triangles(grid)) == 8
+    grid[0, 0] = np.nan
+    faces = triangles(grid)
+    assert len(faces) == 6
+    assert 0 not in faces

@@ -6,6 +6,7 @@ from vol_surface.domain.chain import OptionsChain
 from vol_surface.domain.filters.arbitrage_bounds import ArbitrageBoundsFilter
 from vol_surface.domain.filters.liquidity import LiquidityFilter
 from vol_surface.domain.option import OptionContract, OptionQuote, OptionType
+from vol_surface.use_cases.filtered_chain import FilteredChainLoader, LoadProblem
 from vol_surface.use_cases.gateways import (
     LoadedChain,
     MarketDataUnavailableError,
@@ -18,7 +19,6 @@ from vol_surface.use_cases.load_chain.interactor import LoadChainInteractor
 from vol_surface.use_cases.load_chain.output_boundary import LoadChainOutputBoundary
 from vol_surface.use_cases.load_chain.output_data import (
     LoadChainOutputData,
-    LoadChainProblem,
     QuoteOutputData,
 )
 
@@ -54,16 +54,15 @@ class FakePresenter(LoadChainOutputBoundary):
     def present_success(self, output_data: LoadChainOutputData) -> None:
         self.calls.append(output_data)
 
-    def present_failure(self, ticker: str, problem: LoadChainProblem) -> None:
+    def present_failure(self, ticker: str, problem: LoadProblem) -> None:
         self.calls.append((ticker, problem))
 
 
 def run(ticker: str, gateway: FakeGateway) -> object:
     presenter = FakePresenter()
     filters = [LiquidityFilter(), ArbitrageBoundsFilter()]
-    LoadChainInteractor(presenter, gateway, filters, 0.04, lambda: NOW).execute(
-        LoadChainInputData(ticker)
-    )
+    loader = FilteredChainLoader(gateway, filters, rate=0.04)
+    LoadChainInteractor(presenter, loader, lambda: NOW).execute(LoadChainInputData(ticker))
     assert len(presenter.calls) == 1
     return presenter.calls[0]
 
@@ -86,17 +85,17 @@ def test_filters_quotes_and_counts_each_removal_once() -> None:
 
 def test_blank_ticker_is_not_looked_up() -> None:
     gateway = FakeGateway()
-    assert run("  ", gateway) == ("", LoadChainProblem.NO_TICKER)
+    assert run("  ", gateway) == ("", LoadProblem.NO_TICKER)
     assert gateway.asked_for == ""
 
 
 @pytest.mark.parametrize(
     ("error", "problem"),
     [
-        (UnknownTickerError(), LoadChainProblem.UNKNOWN_TICKER),
-        (NoOptionsError(), LoadChainProblem.NO_OPTIONS),
-        (MarketDataUnavailableError(), LoadChainProblem.UNAVAILABLE),
+        (UnknownTickerError(), LoadProblem.UNKNOWN_TICKER),
+        (NoOptionsError(), LoadProblem.NO_OPTIONS),
+        (MarketDataUnavailableError(), LoadProblem.UNAVAILABLE),
     ],
 )
-def test_reports_gateway_errors(error: Exception, problem: LoadChainProblem) -> None:
+def test_reports_gateway_errors(error: Exception, problem: LoadProblem) -> None:
     assert run("AAPL", FakeGateway(error)) == ("AAPL", problem)

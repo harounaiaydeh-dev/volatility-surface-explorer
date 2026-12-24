@@ -3,11 +3,8 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -17,9 +14,9 @@ from PySide6.QtWidgets import (
 from vol_surface.interface_adapters.load_chain.controller import LoadChainController
 from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState
 from vol_surface.interface_adapters.view_model import ViewModel
-from vol_surface.view.worker import Worker
+from vol_surface.view.style import ERROR_STYLE, show_text
+from vol_surface.view.ticker_bar import TickerBar
 
-ERROR_STYLE = "color: #d64545;"
 TEXT_COLUMNS = {"Expiry", "Type"}  # the rest are numbers, aligned right
 
 
@@ -35,26 +32,15 @@ class ChainView(QWidget):
         starting_ticker: str = "",
     ) -> None:
         super().__init__()
-        self._controller = controller
-        self._worker = Worker(self)
-        self._worker.succeeded.connect(self._finish)
-        self._worker.failed.connect(self._fail)
+        self.bar = TickerBar(controller.load, "Load chain", starting_ticker)
+        self.bar.failed.connect(self._show_unexpected_error)
 
-        self.ticker = QLineEdit(starting_ticker)
-        self.ticker.setPlaceholderText("Ticker, such as AAPL")
-        self.ticker.returnPressed.connect(self._submit)
-        self.load_button = QPushButton("Load chain")
-        self.load_button.clicked.connect(self._submit)
-
-        self.progress = QLabel("Loading. Tickers with many expiries can take a while.")
         self.error = QLabel()
         self.error.setStyleSheet(ERROR_STYLE)
         self.notice = QLabel()
         self.notice.setStyleSheet("font-weight: 600;")
         self.summary = QLabel()
         self.removed = QLabel()
-        for label in (self.error, self.notice, self.summary, self.removed):
-            label.setWordWrap(True)
 
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
@@ -64,45 +50,25 @@ class ChainView(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setAlternatingRowColors(True)
 
-        form = QHBoxLayout()
-        form.addWidget(self.ticker)
-        form.addWidget(self.load_button)
         layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        for label in (self.progress, self.error, self.notice, self.summary, self.removed):
+        layout.addWidget(self.bar)
+        for label in (self.error, self.notice, self.summary, self.removed):
+            label.setWordWrap(True)
             layout.addWidget(label)
         layout.addWidget(self.table, 1)
 
         self._state_changed.connect(self._show)
         view_model.subscribe(self._state_changed.emit)
         self._show(view_model.state)
-        self._finish()
 
-    def _submit(self) -> None:
-        if not self.load_button.isEnabled():  # Enter was pressed during a load
-            return
-        self.load_button.setEnabled(False)
-        self.progress.setVisible(True)
-        ticker = self.ticker.text()
-        self._worker.start(lambda: self._controller.load(ticker))
-
-    def _finish(self) -> None:
-        self.load_button.setEnabled(True)
-        self.progress.setVisible(False)
-
-    def _fail(self) -> None:
+    def _show_unexpected_error(self) -> None:
         self._show(LoadChainState(error="Something went wrong while loading. Try again."))
-        self._finish()
 
     def _show(self, state: LoadChainState) -> None:
-        for label, text in (
-            (self.error, state.error),
-            (self.notice, state.notice),
-            (self.summary, state.summary),
-            (self.removed, state.removed),
-        ):
-            label.setText(text)
-            label.setVisible(bool(text))
+        show_text(self.error, state.error)
+        show_text(self.notice, state.notice)
+        show_text(self.summary, state.summary)
+        show_text(self.removed, state.removed)
 
         self.table.setRowCount(len(state.rows))
         for row, texts in enumerate(state.rows):

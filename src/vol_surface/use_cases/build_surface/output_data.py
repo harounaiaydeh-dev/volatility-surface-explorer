@@ -1,0 +1,47 @@
+"""What the build surface use case produces."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+
+@dataclass(frozen=True, slots=True)
+class SmileOutputData:
+    """The solved volatilities for one expiry, in order of strike."""
+
+    expiry: date
+    strikes: tuple[float, ...]
+    volatilities: tuple[float, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SurfaceOutputData:
+    """`volatilities[i][j]` belongs to `times_to_expiry[i]` and `log_moneyness[j]`.
+
+    It is None where no data supports a value.
+    """
+
+    log_moneyness: tuple[float, ...]
+    times_to_expiry: tuple[float, ...]
+    volatilities: tuple[tuple[float | None, ...], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class QuoteUsage:
+    """How many quotes the surface uses, and why the others were left out."""
+
+    used: int
+    left_out: Mapping[str, int]  # reason -> number of quotes, only for reasons that applied
+
+
+@dataclass(frozen=True, slots=True)
+class BuildSurfaceOutputData:
+    ticker: str
+    spot: float
+    rate: float
+    dividend_yield: float
+    age: timedelta
+    is_offline_copy: bool
+    usage: QuoteUsage
+    surface: SurfaceOutputData
+    smiles: tuple[SmileOutputData, ...]  # in order of expiry
