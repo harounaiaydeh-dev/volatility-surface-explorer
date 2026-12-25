@@ -2,7 +2,7 @@
 
 A desktop app that prices options, solves for the volatility the market is implying, and draws the result as an interactive 3D surface.
 
-> **Status:** all planned milestones are finished. See the [roadmap](#roadmap) for stretch goals.
+> **Status:** the pricing, chain and surface screens work. Arbitrage checks are in progress, see the [roadmap](#roadmap).
 
 ## What it does
 
@@ -27,6 +27,10 @@ The app is for learning and analysis. It does not place trades or give investmen
 ### UC4: View the volatility surface
 - **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D.
 - **Error cases:** Too few valid quotes or expiries to build a surface.
+
+### UC5: Check for arbitrage
+- **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. It lists each one with the options involved.
+- **Error cases:** The same as loading a chain (UC2). Finding nothing is a normal result, and the app says so.
 
 ## Architecture
 
@@ -229,6 +233,7 @@ mypy src
 - [x] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
 - [x] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
 - [x] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
+- [ ] **Milestone 6, arbitrage checks:** strike order, spread width, butterflies, calendar, screen
 
 ### Stretch goals
 1. Binomial tree model for American options
