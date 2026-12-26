@@ -1,10 +1,9 @@
 """Checks that calls get cheaper, and puts dearer, as the strike rises."""
 
-from collections import defaultdict
 from collections.abc import Sequence
-from datetime import date
 
 from vol_surface.domain.arbitrage.arbitrage_check import ArbitrageCheck, ArbitrageViolation
+from vol_surface.domain.arbitrage.pairs import by_expiry_and_type, profitable_pairs
 from vol_surface.domain.option import OptionQuote, OptionType
 
 
@@ -20,31 +19,9 @@ class StrikeOrderCheck(ArbitrageCheck):
     """
 
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
-        groups: defaultdict[tuple[date, OptionType], list[OptionQuote]] = defaultdict(list)
-        for quote in quotes:
-            groups[quote.expiry, quote.contract.option_type].append(quote)
-
         violations: list[ArbitrageViolation] = []
-        for (expiry, option_type), group in sorted(
-            groups.items(), key=lambda item: (item[0][0], item[0][1].value)
-        ):
+        for option_type, group in by_expiry_and_type(quotes):
             # Best payoff first, so everything already seen should cost at least as much.
-            group.sort(
-                key=lambda quote: quote.contract.strike, reverse=option_type is OptionType.PUT
-            )
-            cheapest: OptionQuote | None = None
-            for quote in group:
-                if cheapest is not None and quote.bid > cheapest.ask:
-                    violations.append(
-                        ArbitrageViolation(
-                            expiry=expiry,
-                            option_type=option_type,
-                            buy_strike=cheapest.contract.strike,
-                            sell_strike=quote.contract.strike,
-                            profit=quote.bid - cheapest.ask,
-                        )
-                    )
-                # An ask of zero means nobody is selling, not that the option is free.
-                if quote.ask > 0 and (cheapest is None or quote.ask < cheapest.ask):
-                    cheapest = quote
+            best_first = group if option_type is OptionType.CALL else group[::-1]
+            violations.extend(profitable_pairs(best_first, offset=lambda strike: 0.0))
         return violations
