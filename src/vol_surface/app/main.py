@@ -39,6 +39,7 @@ from vol_surface.use_cases.gateways import OptionsChainGateway
 from vol_surface.use_cases.load_chain.interactor import LoadChainInteractor
 from vol_surface.use_cases.price_option.interactor import PriceOptionInteractor
 from vol_surface.use_cases.solve_implied_vol.interactor import SolveImpliedVolInteractor
+from vol_surface.use_cases.surface_builder import SurfaceBuilder
 from vol_surface.view.chain_view import ChainView
 from vol_surface.view.main_window import MainWindow
 from vol_surface.view.pricing_view import PricingView
@@ -93,17 +94,20 @@ def build_chain_view(gateway: OptionsChainGateway, starting_ticker: str = "") ->
     return ChainView(LoadChainController(interactor), view_model, starting_ticker)
 
 
-def build_surface_view(gateway: OptionsChainGateway, starting_ticker: str = "") -> SurfaceView:
+def build_surface_builder() -> SurfaceBuilder:
     black_scholes = BlackScholes()
     solver = FallbackSolver(
         NewtonSolver(black_scholes, black_scholes), BisectionSolver(black_scholes)
     )
+    return SurfaceBuilder(SolveImpliedVolInteractor(solver), ScipyInterpolator())
+
+
+def build_surface_view(gateway: OptionsChainGateway, starting_ticker: str = "") -> SurfaceView:
     view_model = ViewModel(BuildSurfaceState())
     interactor = BuildSurfaceInteractor(
         presenter=BuildSurfacePresenter(view_model),
         loader=build_loader(gateway),
-        solve_implied_vol=SolveImpliedVolInteractor(solver),
-        interpolator=ScipyInterpolator(),
+        builder=build_surface_builder(),
         clock=now,
     )
     return SurfaceView(BuildSurfaceController(interactor), view_model, starting_ticker)

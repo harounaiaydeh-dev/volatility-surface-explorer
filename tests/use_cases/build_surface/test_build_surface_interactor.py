@@ -9,7 +9,7 @@ from vol_surface.domain.option import OptionContract, OptionQuote, OptionType
 from vol_surface.domain.pricing.black_scholes import BlackScholes
 from vol_surface.domain.solvers.bisection import BisectionSolver
 from vol_surface.domain.surface import VolatilityPoint, VolatilitySurface
-from vol_surface.use_cases.build_surface import interactor as reasons
+from vol_surface.use_cases import surface_builder as reasons
 from vol_surface.use_cases.build_surface.input_data import BuildSurfaceInputData
 from vol_surface.use_cases.build_surface.interactor import BuildSurfaceInteractor
 from vol_surface.use_cases.build_surface.output_boundary import BuildSurfaceOutputBoundary
@@ -26,6 +26,7 @@ from vol_surface.use_cases.gateways import (
     UnknownTickerError,
 )
 from vol_surface.use_cases.solve_implied_vol.interactor import SolveImpliedVolInteractor
+from vol_surface.use_cases.surface_builder import SurfaceBuilder
 
 NOW = datetime(2030, 1, 2, 15, 0, tzinfo=UTC)
 CALL, PUT = OptionType.CALL, OptionType.PUT
@@ -84,8 +85,9 @@ def run(quotes: list[OptionQuote], ticker: str = "abc") -> tuple[object, FakeInt
     BuildSurfaceInteractor(
         presenter=presenter,
         loader=FilteredChainLoader(FakeGateway(quotes), [LiquidityFilter()], rate=0.05),
-        solve_implied_vol=SolveImpliedVolInteractor(BisectionSolver(BlackScholes())),
-        interpolator=interpolator,
+        builder=SurfaceBuilder(
+            SolveImpliedVolInteractor(BisectionSolver(BlackScholes())), interpolator
+        ),
         clock=lambda: NOW,
     ).execute(BuildSurfaceInputData(ticker))
     assert len(presenter.calls) == 1

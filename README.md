@@ -88,10 +88,11 @@ volatility-surface-explorer/
     use_cases/
       gateways.py               OptionsChainGateway, ChainCache,
                                 SurfaceInterpolator (interfaces)
-      filtered_chain.py         Loading and filtering, shared by two use cases
+      filtered_chain.py         Loading and filtering, shared by use cases
+      surface_builder.py        Quotes to surface, shared by use cases
       price_option/
       load_chain/
-      solve_implied_vol/        Called by build_surface, not by a screen
+      solve_implied_vol/        Called by surface_builder, not by a screen
       build_surface/
     interface_adapters/
       view_model.py             ViewModel (observable state)
@@ -123,7 +124,7 @@ volatility-surface-explorer/
   README.md
 ```
 
-Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `OutputBoundary` and `OutputData`. The exception is `solve_implied_vol`, which returns its output to `build_surface` and so has no `OutputBoundary`.
+Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `OutputBoundary` and `OutputData`. The exception is `solve_implied_vol`, which returns its output to the surface builder and so has no `OutputBoundary`.
 
 ### SOLID in this project
 
