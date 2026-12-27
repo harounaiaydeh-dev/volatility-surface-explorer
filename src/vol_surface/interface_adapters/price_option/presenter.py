@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from vol_surface.interface_adapters.price_option.state import PriceOptionState
+from vol_surface.interface_adapters.price_option.state import GreekState, PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.price_option.output_boundary import PriceOptionOutputBoundary
 from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOptionOutputData
@@ -31,11 +31,17 @@ class PriceOptionPresenter(PriceOptionOutputBoundary):
                 standard_error="" if error is None else f"± {_format(error)} standard error",
                 # Scaled from raw derivatives to the units traders quote.
                 greeks=(
-                    ("Delta", _format(output_data.delta)),
-                    ("Gamma", _format(output_data.gamma, 6)),
-                    ("Vega (per 1% volatility)", _format(output_data.vega / 100)),
-                    ("Theta (per day)", _format(output_data.theta / 365)),
-                    ("Rho (per 1% rate)", _format(output_data.rho / 100)),
+                    GreekState(
+                        "Delta", _format(output_data.delta), "Price change per 1.00 of spot"
+                    ),
+                    GreekState(
+                        "Gamma", _format(output_data.gamma, 6), "Delta change per 1.00 of spot"
+                    ),
+                    GreekState(
+                        "Vega", _format(output_data.vega / 100), "Price change per 1% volatility"
+                    ),
+                    GreekState("Theta", _format(output_data.theta / 365), "Price change per day"),
+                    GreekState("Rho", _format(output_data.rho / 100), "Price change per 1% rate"),
                 ),
                 greeks_note=(
                     f"{output_data.model} does not calculate Greeks. "

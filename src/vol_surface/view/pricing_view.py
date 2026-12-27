@@ -6,10 +6,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QPushButton,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -17,6 +20,7 @@ from vol_surface.interface_adapters.price_option.controller import PriceOptionCo
 from vol_surface.interface_adapters.price_option.state import PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
+from vol_surface.view.greek_tile import GreekTile
 from vol_surface.view.style import ERROR_STYLE
 
 # (field name, label, starting value)
@@ -51,9 +55,13 @@ class PricingView(QWidget):
         self.price_button.clicked.connect(self._submit)
 
         self.price = QLabel()
-        self.price.setStyleSheet("font-size: 32px; font-weight: 600;")
+        self.price.setStyleSheet("font-size: 44px; font-weight: 600;")
         self.standard_error = QLabel()
-        self.greeks = QFormLayout()
+        self.greeks: dict[str, GreekTile] = {}
+        self._greek_grid = QGridLayout()
+        self._greek_grid.setSpacing(12)
+        for column in range(6):
+            self._greek_grid.setColumnStretch(column, 1)
         self.greeks_note = QLabel()
         self.error = QLabel()
         self.error.setStyleSheet(ERROR_STYLE)
@@ -64,7 +72,7 @@ class PricingView(QWidget):
 
         layout = QHBoxLayout(self)
         layout.addWidget(self._build_form(), 1)
-        layout.addWidget(self._build_results(), 1)
+        layout.addLayout(self._build_results(), 1)
 
         view_model.subscribe(self._show)
         self._show(view_model.state)
@@ -88,15 +96,17 @@ class PricingView(QWidget):
         card.body.addStretch()
         return card
 
-    def _build_results(self) -> QWidget:
-        card = Card("Result")
-        card.body.addWidget(self.error)
-        card.body.addWidget(self.price)
-        card.body.addWidget(self.standard_error)
-        card.body.addLayout(self.greeks)
-        card.body.addWidget(self.greeks_note)
-        card.body.addStretch()
-        return card
+    def _build_results(self) -> QLayout:
+        card = Card("Price")
+        for label in (self.error, self.price, self.standard_error):
+            card.body.addWidget(label)
+        column = QVBoxLayout()
+        column.setSpacing(12)
+        column.addWidget(card)
+        column.addLayout(self._greek_grid)
+        column.addWidget(self.greeks_note)
+        column.addStretch()
+        return column
 
     def _submit(self) -> None:
         self._controller.price(
@@ -119,15 +129,28 @@ class PricingView(QWidget):
             label.setText(text)
             label.setVisible(bool(text))
 
-        while self.greeks.rowCount():
-            self.greeks.removeRow(0)
-        for name, value in state.greeks:
-            self.greeks.addRow(name, QLabel(value))
+        for greek in state.greeks:
+            if greek.name not in self.greeks:
+                self._add_tile(greek.name)
+            self.greeks[greek.name].show_greek(greek)
+        if not state.greeks:  # keep the tiles, so that the screen does not jump
+            for tile in self.greeks.values():
+                tile.clear()
 
         for name, line_edit in self.inputs.items():
             if name in state.field_errors:
                 line_edit.setFocus()
                 break
+
+    def _add_tile(self, name: str) -> None:
+        """Two tiles on the first row, then three on each row after it."""
+        position = len(self.greeks)
+        self.greeks[name] = tile = GreekTile()
+        if position < 2:
+            self._greek_grid.addWidget(tile, 0, position * 3, 1, 3)
+        else:
+            row, column = divmod(position - 2, 3)
+            self._greek_grid.addWidget(tile, row + 1, column * 2, 1, 2)
 
 
 def _field_label(text: str) -> QLabel:

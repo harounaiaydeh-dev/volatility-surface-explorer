@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from vol_surface.interface_adapters.price_option.presenter import PriceOptionPresenter
-from vol_surface.interface_adapters.price_option.state import PriceOptionState
+from vol_surface.interface_adapters.price_option.state import GreekState, PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOptionOutputData
 
@@ -29,11 +29,11 @@ def test_formats_results_in_quoted_units() -> None:
     assert view_model.state == PriceOptionState(
         price="1,234.5679",
         greeks=(
-            ("Delta", "0.6368"),
-            ("Gamma", "0.018762"),
-            ("Vega (per 1% volatility)", "0.3752"),
-            ("Theta (per day)", "-0.0176"),
-            ("Rho (per 1% rate)", "0.5323"),
+            GreekState("Delta", "0.6368", "Price change per 1.00 of spot"),
+            GreekState("Gamma", "0.018762", "Delta change per 1.00 of spot"),
+            GreekState("Vega", "0.3752", "Price change per 1% volatility"),
+            GreekState("Theta", "-0.0176", "Price change per day"),
+            GreekState("Rho", "0.5323", "Price change per 1% rate"),
         ),
     )
 
@@ -48,7 +48,7 @@ def test_shows_standard_error_and_where_greeks_came_from() -> None:
 def test_never_shows_negative_zero() -> None:
     presenter, view_model = setup()
     presenter.present_success(replace(OUTPUT, delta=-1e-9))
-    assert view_model.state.greeks[0] == ("Delta", "0.0000")
+    assert view_model.state.greeks[0].value == "0.0000"
 
 
 def test_errors_replace_the_previous_result() -> None:

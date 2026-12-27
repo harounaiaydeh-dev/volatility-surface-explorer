@@ -25,17 +25,22 @@ def click(view: PricingView) -> None:
     QTest.mouseClick(view.price_button, Qt.MouseButton.LeftButton)
 
 
+def greeks(view: PricingView) -> dict[str, str]:
+    return {tile.name.text(): tile.value.text() for tile in view.greeks.values()}
+
+
 def test_prices_a_call_then_a_put(view: PricingView) -> None:
     assert not view.price.isVisible()
     click(view)
     assert view.price.text() == "10.4506"
     assert not view.standard_error.isVisible()
-    assert view.greeks.rowCount() == 5
+    assert greeks(view)["Delta"] == "0.6368"
 
     view.option_type.setCurrentText("Put")
     click(view)
     assert view.price.text() == "5.5735"
-    assert view.greeks.rowCount() == 5
+    assert greeks(view)["Delta"] == "-0.3632"
+    assert list(greeks(view)) == ["Delta", "Gamma", "Vega", "Theta", "Rho"]
 
 
 def test_enter_key_submits(view: PricingView) -> None:
@@ -59,7 +64,7 @@ def test_bad_fields_are_marked_and_the_old_price_cleared(view: PricingView) -> N
     marked = {name for name, label in view.field_errors.items() if label.isVisible()}
     assert marked == {"spot", "volatility"}
     assert not view.price.isVisible()
-    assert view.greeks.rowCount() == 0
+    assert set(greeks(view).values()) == {"\N{EN DASH}"}
 
     view.inputs["spot"].setText("100")
     view.inputs["volatility"].setText("20")
