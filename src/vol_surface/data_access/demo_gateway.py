@@ -27,6 +27,12 @@ _MARKET = MarketInputs(_SPOT, _RATE, _DIVIDEND_YIELD)
 _EXPIRY_DAYS = (14, 30, 60, 91, 182, 365, 730)
 _STRIKES = range(50, 155, 5)
 
+# One call priced too high, for the arbitrage checks to find. It passes the filters
+# because it is only wrong next to other quotes. It is in the money, so the surface,
+# which uses out-of-the-money options, is not affected.
+_OVERPRICED = (91, 85, OptionType.CALL)  # days to expiry, strike and type
+_OVERPRICED_BY = 6.0
+
 
 def demo_volatility(strike: float, years: float) -> float:
     """A typical equity shape: higher for low strikes, and flatter for later expiries."""
@@ -35,7 +41,8 @@ def demo_volatility(strike: float, years: float) -> float:
 
 
 class DemoGateway(OptionsChainGateway):
-    """Prices follow `demo_volatility`, with some bad quotes mixed in for the filters to find."""
+    """Prices follow `demo_volatility`, with some bad quotes mixed in for the filters and
+    arbitrage checks to find."""
 
     def __init__(self, clock: Callable[[], datetime]) -> None:
         self._clock = clock
@@ -56,6 +63,8 @@ class DemoGateway(OptionsChainGateway):
                 for option_type in OptionType:
                     contract = OptionContract(float(strike), years, option_type)
                     price = self._price(contract)
+                    if (days, strike, option_type) == _OVERPRICED:
+                        price += _OVERPRICED_BY
                     # Trading thins out away from the current price.
                     volume = int(2000 * math.exp(-(((strike - _SPOT) / 20) ** 2)))
                     bid, ask = _bid_and_ask(price, contract, len(quotes))
