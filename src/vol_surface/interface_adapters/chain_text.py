@@ -14,6 +14,7 @@ LOAD_MESSAGES = {
         "Check your connection and try again."
     ),
 }
+MARKET_CLOSED_HINT = "Bids and asks are often missing while the market is closed."
 
 
 def _age(age: timedelta) -> str:

@@ -20,7 +20,7 @@ class StrikeOrderCheck(ArbitrageCheck):
 
     @property
     def problem(self) -> str:
-        return "costs more than an option that always pays at least as much"
+        return "priced above an option that always pays at least as much"
 
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
         violations: list[ArbitrageViolation] = []

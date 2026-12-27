@@ -2,6 +2,7 @@
 
 from vol_surface.interface_adapters.chain_text import (
     LOAD_MESSAGES,
+    MARKET_CLOSED_HINT,
     count_by_reason,
     describe_age,
     describe_market,
@@ -58,5 +59,5 @@ class LoadChainPresenter(LoadChainOutputBoundary):
         if removed:
             text += f" Removed: {count_by_reason(output_data.removed)}."
         if not kept:
-            text += " Bids and asks are often missing while the market is closed."
+            text += f" {MARKET_CLOSED_HINT}"
         return text

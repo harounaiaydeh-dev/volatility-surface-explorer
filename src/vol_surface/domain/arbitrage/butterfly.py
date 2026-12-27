@@ -27,7 +27,7 @@ class ButterflyCheck(ArbitrageCheck):
 
     @property
     def problem(self) -> str:
-        return "costs more than a blend of the strikes on either side"
+        return "priced above a blend of the strikes on either side"
 
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
         violations: list[ArbitrageViolation] = []

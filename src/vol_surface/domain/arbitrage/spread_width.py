@@ -21,7 +21,7 @@ class SpreadWidthCheck(ArbitrageCheck):
 
     @property
     def problem(self) -> str:
-        return "price gap is wider than the gap between the strikes"
+        return "priced further apart than the strikes are"
 
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
         violations: list[ArbitrageViolation] = []

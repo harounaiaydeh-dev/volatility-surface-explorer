@@ -7,6 +7,7 @@ from vol_surface.interface_adapters.build_surface.state import (
 )
 from vol_surface.interface_adapters.chain_text import (
     LOAD_MESSAGES,
+    MARKET_CLOSED_HINT,
     count_by_reason,
     describe_age,
     describe_market,
@@ -71,7 +72,7 @@ class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
             BuildSurfaceState(
                 error=(
                     f"{ticker} has too few reliable quotes or expiries to build a surface. "
-                    "Bids and asks are often missing while the market is closed."
+                    f"{MARKET_CLOSED_HINT}"
                 ),
                 usage=_usage(usage),
             )
