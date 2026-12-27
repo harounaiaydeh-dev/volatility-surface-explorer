@@ -14,6 +14,10 @@ from vol_surface.data_access.demo_gateway import DEMO_TICKER, DemoGateway
 from vol_surface.data_access.scipy_interpolator import ScipyInterpolator
 from vol_surface.data_access.sqlite_chain_cache import SqliteChainCache
 from vol_surface.data_access.yfinance_gateway import YFinanceGateway
+from vol_surface.domain.arbitrage.butterfly import ButterflyCheck
+from vol_surface.domain.arbitrage.calendar_spread import CalendarCheck
+from vol_surface.domain.arbitrage.spread_width import SpreadWidthCheck
+from vol_surface.domain.arbitrage.strike_order import StrikeOrderCheck
 from vol_surface.domain.filters.arbitrage_bounds import ArbitrageBoundsFilter
 from vol_surface.domain.filters.liquidity import LiquidityFilter
 from vol_surface.domain.filters.spread import SpreadFilter
@@ -26,6 +30,9 @@ from vol_surface.domain.solvers.newton import NewtonSolver
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
 from vol_surface.interface_adapters.build_surface.presenter import BuildSurfacePresenter
 from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
+from vol_surface.interface_adapters.check_arbitrage.controller import CheckArbitrageController
+from vol_surface.interface_adapters.check_arbitrage.presenter import CheckArbitragePresenter
+from vol_surface.interface_adapters.check_arbitrage.state import CheckArbitrageState
 from vol_surface.interface_adapters.load_chain.controller import LoadChainController
 from vol_surface.interface_adapters.load_chain.presenter import LoadChainPresenter
 from vol_surface.interface_adapters.load_chain.state import LoadChainState
@@ -34,12 +41,14 @@ from vol_surface.interface_adapters.price_option.presenter import PriceOptionPre
 from vol_surface.interface_adapters.price_option.state import PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.build_surface.interactor import BuildSurfaceInteractor
+from vol_surface.use_cases.check_arbitrage.interactor import CheckArbitrageInteractor
 from vol_surface.use_cases.filtered_chain import FilteredChainLoader
 from vol_surface.use_cases.gateways import OptionsChainGateway
 from vol_surface.use_cases.load_chain.interactor import LoadChainInteractor
 from vol_surface.use_cases.price_option.interactor import PriceOptionInteractor
 from vol_surface.use_cases.solve_implied_vol.interactor import SolveImpliedVolInteractor
 from vol_surface.use_cases.surface_builder import SurfaceBuilder
+from vol_surface.view.arbitrage_view import ArbitrageView
 from vol_surface.view.chain_view import ChainView
 from vol_surface.view.main_window import MainWindow
 from vol_surface.view.pricing_view import PricingView
@@ -113,6 +122,19 @@ def build_surface_view(gateway: OptionsChainGateway, starting_ticker: str = "") 
     return SurfaceView(BuildSurfaceController(interactor), view_model, starting_ticker)
 
 
+def build_arbitrage_view(gateway: OptionsChainGateway, starting_ticker: str = "") -> ArbitrageView:
+    view_model = ViewModel(CheckArbitrageState())
+    interactor = CheckArbitrageInteractor(
+        presenter=CheckArbitragePresenter(view_model),
+        loader=build_loader(gateway),
+        quote_checks=[StrikeOrderCheck(), SpreadWidthCheck(), ButterflyCheck()],
+        builder=build_surface_builder(),
+        calendar_check=CalendarCheck(),
+        clock=now,
+    )
+    return ArbitrageView(CheckArbitrageController(interactor), view_model, starting_ticker)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     app = QApplication(sys.argv[:1])
@@ -130,6 +152,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     window.tabs.addTab(build_pricing_view(), "Pricing")
     window.tabs.addTab(build_chain_view(gateway, ticker), "Options chain")
     window.tabs.addTab(build_surface_view(gateway, ticker), "Volatility surface")
+    window.tabs.addTab(build_arbitrage_view(gateway, ticker), "Arbitrage")
     window.show()
     return app.exec()
 
