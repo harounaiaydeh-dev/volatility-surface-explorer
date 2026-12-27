@@ -12,6 +12,7 @@ from vol_surface.app.main import build_chain_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway
 from vol_surface.use_cases.gateways import LoadedChain, OptionsChainGateway
 from vol_surface.view.chain_view import ChainView
+from vol_surface.view.shared_ticker import SharedTicker
 
 Open = Callable[[OptionsChainGateway], ChainView]
 
@@ -22,7 +23,7 @@ def open_view() -> Iterator[Open]:
     views: list[ChainView] = []
 
     def build(gateway: OptionsChainGateway) -> ChainView:
-        view = build_chain_view(gateway, "demo")
+        view = build_chain_view(gateway, SharedTicker())
         view.show()
         app.processEvents()
         views.append(view)
@@ -80,14 +81,19 @@ class BlockingGateway(OptionsChainGateway):
 def test_loading_keeps_the_window_responsive_and_runs_once(open_view: Open) -> None:
     gateway = BlockingGateway()
     view = open_view(gateway)
+    assert view.header.hint.isVisible()
+    QTest.keyClicks(view.bar.ticker, "demo")
     QTest.keyClick(view.bar.ticker, Qt.Key.Key_Return)
     assert view.bar.progress.isVisible()
+    assert view.bar.loading.running
+    assert not view.header.hint.isVisible()
     QTest.keyClick(view.bar.ticker, Qt.Key.Key_Return)  # ignored while loading
     gateway.release.set()
     wait(view)
     assert len(gateway.threads) == 1
     assert gateway.threads[0] is not threading.main_thread()
     assert not view.bar.progress.isVisible()
+    assert not view.bar.loading.running
     assert view.table.rowCount() > 0
 
 

@@ -9,10 +9,12 @@ from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, show_text
 
 
 class ResultHeader(QWidget):
-    """Hides whatever it has no text for."""
+    """Hides whatever it has no text for. Shows `hint` until there is a first result."""
 
-    def __init__(self) -> None:
+    def __init__(self, hint: str) -> None:
         super().__init__()
+        self.hint = QLabel(hint)
+        self.hint.setStyleSheet(MUTED_STYLE)
         self.error = QLabel()
         self.error.setStyleSheet(ERROR_STYLE)
         self.notice = QLabel()
@@ -28,7 +30,7 @@ class ResultHeader(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
-        for label in (self.error, self.notice):
+        for label in (self.hint, self.error, self.notice):
             label.setWordWrap(True)
             layout.addWidget(label)
         layout.addWidget(self._strip)
@@ -40,7 +42,10 @@ class ResultHeader(QWidget):
         show_text(self.notice, notice)
         show_text(self.detail, detail)
         self._show_facts(facts)
-        self.setVisible(bool(error or notice or facts or detail))
+        self.hint.setVisible(not (error or facts))
+
+    def hide_hint(self) -> None:
+        self.hint.hide()
 
     def _show_facts(self, facts: Sequence[Fact]) -> None:
         while item := self._strip_layout.takeAt(0):

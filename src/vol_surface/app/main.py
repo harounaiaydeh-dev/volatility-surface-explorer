@@ -52,6 +52,7 @@ from vol_surface.view.arbitrage_view import ArbitrageView
 from vol_surface.view.chain_view import ChainView
 from vol_surface.view.main_window import MainWindow
 from vol_surface.view.pricing_view import PricingView
+from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.style import apply_theme
 from vol_surface.view.surface_view import SurfaceView
 
@@ -98,10 +99,10 @@ def build_loader(gateway: OptionsChainGateway) -> FilteredChainLoader:
     return FilteredChainLoader(gateway, filters, INTEREST_RATE)
 
 
-def build_chain_view(gateway: OptionsChainGateway, starting_ticker: str = "") -> ChainView:
+def build_chain_view(gateway: OptionsChainGateway, ticker: SharedTicker) -> ChainView:
     view_model = ViewModel(LoadChainState())
     interactor = LoadChainInteractor(LoadChainPresenter(view_model), build_loader(gateway), now)
-    return ChainView(LoadChainController(interactor), view_model, starting_ticker)
+    return ChainView(LoadChainController(interactor), view_model, ticker)
 
 
 def build_surface_builder() -> SurfaceBuilder:
@@ -112,7 +113,7 @@ def build_surface_builder() -> SurfaceBuilder:
     return SurfaceBuilder(SolveImpliedVolInteractor(solver), ScipyInterpolator())
 
 
-def build_surface_view(gateway: OptionsChainGateway, starting_ticker: str = "") -> SurfaceView:
+def build_surface_view(gateway: OptionsChainGateway, ticker: SharedTicker) -> SurfaceView:
     view_model = ViewModel(BuildSurfaceState())
     interactor = BuildSurfaceInteractor(
         presenter=BuildSurfacePresenter(view_model),
@@ -120,10 +121,10 @@ def build_surface_view(gateway: OptionsChainGateway, starting_ticker: str = "") 
         builder=build_surface_builder(),
         clock=now,
     )
-    return SurfaceView(BuildSurfaceController(interactor), view_model, starting_ticker)
+    return SurfaceView(BuildSurfaceController(interactor), view_model, ticker)
 
 
-def build_arbitrage_view(gateway: OptionsChainGateway, starting_ticker: str = "") -> ArbitrageView:
+def build_arbitrage_view(gateway: OptionsChainGateway, ticker: SharedTicker) -> ArbitrageView:
     view_model = ViewModel(CheckArbitrageState())
     interactor = CheckArbitrageInteractor(
         presenter=CheckArbitragePresenter(view_model),
@@ -133,7 +134,7 @@ def build_arbitrage_view(gateway: OptionsChainGateway, starting_ticker: str = ""
         calendar_check=CalendarCheck(),
         clock=now,
     )
-    return ArbitrageView(CheckArbitrageController(interactor), view_model, starting_ticker)
+    return ArbitrageView(CheckArbitrageController(interactor), view_model, ticker)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -143,12 +144,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     apply_theme(app)
     gateway: OptionsChainGateway
     if args.demo:
-        gateway, ticker = DemoGateway(now), DEMO_TICKER
+        gateway, ticker = DemoGateway(now), SharedTicker(DEMO_TICKER)
     else:
         cache_folder = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.CacheLocation
         )
-        gateway, ticker = build_live_gateway(Path(cache_folder) / "chains.sqlite"), ""
+        gateway, ticker = build_live_gateway(Path(cache_folder) / "chains.sqlite"), SharedTicker()
 
     window = MainWindow()
     window.add_screen(build_pricing_view(), "Pricing", "pricing")

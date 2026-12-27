@@ -8,6 +8,7 @@ from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.result_header import ResultHeader
+from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.smile_plot import SmilePlot
 from vol_surface.view.style import MUTED_STYLE
 from vol_surface.view.surface_plot import SurfacePlot
@@ -22,14 +23,15 @@ class SurfaceView(QWidget):
         self,
         controller: BuildSurfaceController,
         view_model: ViewModel[BuildSurfaceState],
-        starting_ticker: str = "",
+        ticker: SharedTicker,
     ) -> None:
         super().__init__()
         self._state = view_model.state
-        self.bar = TickerBar(controller.build, "Build surface", starting_ticker)
+        self.bar = TickerBar(controller.build, ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
-        self.header = ResultHeader()
+        self.header = ResultHeader("Enter a ticker to see its volatility surface.")
+        self.bar.started.connect(self.header.hide_hint)
 
         self.surface = SurfacePlot()
         self.expiry = QComboBox()

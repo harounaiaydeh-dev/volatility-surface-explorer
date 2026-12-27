@@ -7,6 +7,7 @@ from vol_surface.interface_adapters.load_chain.controller import LoadChainContro
 from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.result_header import ResultHeader
+from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.text_table import TextTable
 from vol_surface.view.ticker_bar import TickerBar
 
@@ -22,13 +23,14 @@ class ChainView(QWidget):
         self,
         controller: LoadChainController,
         view_model: ViewModel[LoadChainState],
-        starting_ticker: str = "",
+        ticker: SharedTicker,
     ) -> None:
         super().__init__()
-        self.bar = TickerBar(controller.load, "Load chain", starting_ticker)
+        self.bar = TickerBar(controller.load, ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
-        self.header = ResultHeader()
+        self.header = ResultHeader("Enter a ticker to see its options.")
+        self.bar.started.connect(self.header.hide_hint)
 
         self.table = TextTable(COLUMNS, numbers=NUMBER_COLUMNS)
 
@@ -36,6 +38,7 @@ class ChainView(QWidget):
         layout.addWidget(self.bar)
         layout.addWidget(self.header)
         layout.addWidget(self.table, 1)
+        layout.addStretch(0)  # keeps the rest at the top while the table is hidden
 
         self._state_changed.connect(self._show)
         view_model.subscribe(self._state_changed.emit)
@@ -47,3 +50,4 @@ class ChainView(QWidget):
     def _show(self, state: LoadChainState) -> None:
         self.header.show_result(state.error, state.notice, state.facts, state.detail)
         self.table.show_rows(state.rows)
+        self.table.setVisible(bool(state.rows))

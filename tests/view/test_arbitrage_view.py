@@ -10,12 +10,13 @@ from PySide6.QtWidgets import QApplication
 from vol_surface.app.main import build_arbitrage_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway
 from vol_surface.view.arbitrage_view import ArbitrageView
+from vol_surface.view.shared_ticker import SharedTicker
 
 
 @pytest.fixture
 def view() -> Iterator[ArbitrageView]:
     app = QApplication.instance() or QApplication([])
-    view = build_arbitrage_view(DemoGateway(now), "demo")
+    view = build_arbitrage_view(DemoGateway(now), SharedTicker())
     view.show()
     app.processEvents()
     yield view

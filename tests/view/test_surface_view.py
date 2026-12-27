@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication
 
 from vol_surface.app.main import build_surface_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway, demo_volatility
+from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.surface_plot import nice_ticks, triangles
 from vol_surface.view.surface_view import SurfaceView
 
@@ -19,7 +20,7 @@ from vol_surface.view.surface_view import SurfaceView
 @pytest.fixture
 def view() -> Iterator[SurfaceView]:
     app = QApplication.instance() or QApplication([])
-    view = build_surface_view(DemoGateway(now), "demo")
+    view = build_surface_view(DemoGateway(now), SharedTicker())
     view.show()
     app.processEvents()
     yield view
