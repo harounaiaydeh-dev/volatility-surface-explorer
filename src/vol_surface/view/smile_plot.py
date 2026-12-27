@@ -3,7 +3,7 @@
 import pyqtgraph as pg
 
 from vol_surface.interface_adapters.build_surface.state import SmileState
-from vol_surface.view.style import chart_colors
+from vol_surface.view.style import ACCENT, BORDER, CARD, MUTED
 
 
 def _tip(x: float, y: float, data: object) -> str:
@@ -14,32 +14,31 @@ class SmilePlot(pg.PlotWidget):  # type: ignore[misc]
     """Hover over a point to read its strike and volatility."""
 
     def __init__(self) -> None:
-        colors = chart_colors()
-        super().__init__(background=colors.background)
+        super().__init__(background=CARD)
         plot = self.getPlotItem()
-        plot.setLabel("bottom", "Strike", color=colors.text)
-        plot.setLabel("left", "Implied volatility (%)", color=colors.text)
+        plot.setLabel("bottom", "Strike", color=MUTED)
+        plot.setLabel("left", "Implied volatility (%)", color=MUTED)
         plot.showGrid(x=True, y=True, alpha=0.15)
         plot.hideButtons()
         plot.setMenuEnabled(False)
         for name in ("bottom", "left"):
-            plot.getAxis(name).setPen(colors.axis)
-            plot.getAxis(name).setTextPen(colors.text)
+            plot.getAxis(name).setPen(BORDER)
+            plot.getAxis(name).setTextPen(MUTED)
 
         self.curve = pg.PlotDataItem(
-            pen=pg.mkPen(colors.line, width=2),
+            pen=pg.mkPen(ACCENT, width=2),
             symbol="o",
             symbolSize=8,
-            symbolBrush=colors.line,
-            symbolPen=pg.mkPen(colors.background, width=1),
+            symbolBrush=ACCENT,
+            symbolPen=pg.mkPen(CARD, width=1),
             antialias=True,
         )
         self.curve.scatter.setData(hoverable=True, tip=_tip, hoverSize=12)
         self._spot = pg.InfiniteLine(
             angle=90,
-            pen=pg.mkPen(colors.text, width=1, style=pg.QtCore.Qt.PenStyle.DashLine),
+            pen=pg.mkPen(MUTED, width=1, style=pg.QtCore.Qt.PenStyle.DashLine),
             label="Spot",
-            labelOpts={"position": 0.95, "color": colors.text},
+            labelOpts={"position": 0.95, "color": MUTED},
         )
         plot.addItem(self._spot)
         plot.addItem(self.curve)

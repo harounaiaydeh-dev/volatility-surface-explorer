@@ -1,48 +1,135 @@
-"""Colours and small helpers shared by the screens."""
+"""The application's look: its colours, its stylesheet and small helpers for the screens."""
 
-from dataclasses import dataclass
+from pathlib import Path
 
-from PySide6.QtGui import QPalette
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QLabel
 
-ERROR_STYLE = "color: #d64545;"
+ICONS = Path(__file__).parent / "icons"
+
+SIDEBAR = "#0d0f14"
+BACKGROUND = "#12151b"
+CARD = "#1b1f27"
+FIELD = "#252a34"
+BORDER = "#323947"
+TEXT = "#e9ecf1"
+MUTED = "#98a1b0"
+ACCENT = "#45c3aa"
+ACCENT_HOVER = "#62d3bc"
+ON_ACCENT = "#08211c"  # text on top of the accent colour
+ERROR = "#f0787a"
+
+# Low to high volatility. One hue, so that height alone decides the colour.
+SURFACE_RAMP = ("#177564", "#1d8d79", "#27a68f", "#45c3aa", "#84dac7", "#c2efe4")
+
+ERROR_STYLE = f"color: {ERROR};"
+MUTED_STYLE = f"color: {MUTED};"
+
+_STYLESHEET = f"""
+QWidget {{ color: {TEXT}; font-size: 13px; }}
+QMainWindow, QStackedWidget {{ background: {BACKGROUND}; }}
+QLabel {{ background: transparent; }}
+
+QFrame#card {{
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+}}
+QLabel#cardTitle {{ font-size: 15px; font-weight: 600; }}
+
+QLineEdit, QComboBox {{
+    background: {FIELD};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 0 12px;
+    min-height: 34px;
+    selection-background-color: {ACCENT};
+    selection-color: {ON_ACCENT};
+}}
+QLineEdit:hover, QComboBox:hover {{ border-color: {MUTED}; }}
+QLineEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
+QComboBox::drop-down {{ border: none; width: 32px; }}
+QComboBox::down-arrow {{
+    image: url("{(ICONS / "chevron.svg").as_posix()}");
+    width: 14px;
+    height: 14px;
+}}
+QComboBox QAbstractItemView {{
+    background: {FIELD};
+    border: 1px solid {BORDER};
+    outline: none;
+    selection-background-color: {ACCENT};
+    selection-color: {ON_ACCENT};
+}}
+
+QPushButton {{
+    background: {ACCENT};
+    color: {ON_ACCENT};
+    border: 1px solid {ACCENT};
+    border-radius: 8px;
+    padding: 0 18px;
+    min-height: 34px;
+    font-weight: 600;
+}}
+QPushButton:hover {{ background: {ACCENT_HOVER}; }}
+QPushButton:focus {{ border-color: {TEXT}; }}
+QPushButton:disabled {{ background: {FIELD}; border-color: {BORDER}; color: {MUTED}; }}
+
+QTableWidget {{
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+    outline: none;
+    selection-background-color: {FIELD};
+    selection-color: {TEXT};
+}}
+QHeaderView {{ background: transparent; }}
+QHeaderView::section {{
+    background: transparent;
+    color: {MUTED};
+    border: none;
+    border-bottom: 1px solid {BORDER};
+    padding: 10px 15px;
+}}
+QTableWidget::item {{ padding: 0 12px; border-bottom: 1px solid {FIELD}; }}
+
+QScrollBar:vertical {{ background: transparent; width: 12px; }}
+QScrollBar:horizontal {{ background: transparent; height: 12px; }}
+QScrollBar::handle {{ background: {BORDER}; border-radius: 4px; margin: 2px; }}
+QScrollBar::handle:vertical {{ min-height: 32px; }}
+QScrollBar::handle:horizontal {{ min-width: 32px; }}
+QScrollBar::handle:hover {{ background: {MUTED}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+
+QSplitter::handle {{ background: transparent; }}
+QToolTip {{ background: {FIELD}; color: {TEXT}; border: 1px solid {BORDER}; padding: 6px; }}
+"""
+
+
+def apply_theme(app: QApplication) -> None:
+    """Dark on every system, whatever its own theme is."""
+    app.styleHints().setColorScheme(Qt.ColorScheme.Dark)  # for the title bar
+    app.setStyle("Fusion")  # the native styles ignore parts of a stylesheet
+    palette = app.palette()
+    for role, color in (
+        (QPalette.ColorRole.Window, BACKGROUND),
+        (QPalette.ColorRole.Base, CARD),
+        (QPalette.ColorRole.Button, FIELD),
+        (QPalette.ColorRole.ButtonText, TEXT),
+        (QPalette.ColorRole.Text, TEXT),
+        (QPalette.ColorRole.WindowText, TEXT),
+        (QPalette.ColorRole.PlaceholderText, MUTED),
+        (QPalette.ColorRole.Highlight, ACCENT),
+        (QPalette.ColorRole.HighlightedText, ON_ACCENT),
+    ):
+        palette.setColor(role, QColor(color))
+    app.setPalette(palette)
+    app.setStyleSheet(_STYLESHEET)
 
 
 def show_text(label: QLabel, text: str) -> None:
     """Show the text, or hide the label if there is none."""
     label.setText(text)
     label.setVisible(bool(text))
-
-
-@dataclass(frozen=True, slots=True)
-class ChartColors:
-    background: str
-    text: str
-    grid: str
-    axis: str
-    line: str
-    ramp: tuple[str, ...]  # low to high; the low end is nearest the background
-
-
-LIGHT = ChartColors(
-    background="#ffffff",
-    text="#666666",
-    grid="#e7e7e7",
-    axis="#c2c2c2",
-    line="#257de0",
-    ramp=("#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96", "#0e3d7e"),
-)
-DARK = ChartColors(
-    background="#191919",
-    text="#9c9c9c",
-    grid="#303030",
-    axis="#474747",
-    line="#338ced",
-    ramp=("#1757ac", "#2370cd", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"),
-)
-
-
-def chart_colors() -> ChartColors:
-    """The colours that suit the system's light or dark theme."""
-    window = QApplication.palette().color(QPalette.ColorRole.Window)
-    return DARK if window.lightness() < 128 else LIGHT

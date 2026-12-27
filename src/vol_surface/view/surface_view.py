@@ -6,8 +6,9 @@ from PySide6.QtWidgets import QComboBox, QLabel, QSplitter, QVBoxLayout, QWidget
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
 from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
 from vol_surface.interface_adapters.view_model import ViewModel
+from vol_surface.view.card import Card
 from vol_surface.view.smile_plot import SmilePlot
-from vol_surface.view.style import ERROR_STYLE, show_text
+from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, show_text
 from vol_surface.view.surface_plot import SurfacePlot
 from vol_surface.view.ticker_bar import TickerBar
 
@@ -40,10 +41,17 @@ class SurfaceView(QWidget):
         self.smile = SmilePlot()
 
         self.charts = QSplitter(Qt.Orientation.Horizontal)
-        self.charts.addWidget(
-            _titled(QLabel("Surface (drag to rotate, scroll to zoom)"), self.surface)
-        )
-        self.charts.addWidget(_titled(QLabel("Smile for expiry"), self.expiry, self.smile))
+        hint = QLabel("Drag to rotate, scroll to zoom.")
+        hint.setStyleSheet(MUTED_STYLE)
+        surface_card = Card("Surface")
+        surface_card.body.addWidget(self.surface, 1)
+        surface_card.body.addWidget(hint)
+        smile_card = Card("Smile")
+        smile_card.body.addWidget(self.expiry)
+        smile_card.body.addWidget(self.smile, 1)
+        self.charts.addWidget(surface_card)
+        self.charts.addWidget(smile_card)
+        self.charts.setHandleWidth(12)
         self.charts.setSizes([640, 440])
 
         layout = QVBoxLayout(self)
@@ -83,13 +91,3 @@ class SurfaceView(QWidget):
             self.smile.clear_smile()
         else:
             self.smile.show_smile(self._state.smiles[index], self._state.spot)
-
-
-def _titled(*widgets: QWidget) -> QWidget:
-    panel = QWidget()
-    layout = QVBoxLayout(panel)
-    layout.setContentsMargins(0, 0, 0, 0)
-    for widget in widgets[:-1]:
-        layout.addWidget(widget)
-    layout.addWidget(widgets[-1], 1)
-    return panel

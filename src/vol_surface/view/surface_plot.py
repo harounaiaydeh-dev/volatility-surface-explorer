@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 
 from vol_surface.interface_adapters.build_surface.state import SurfaceState
-from vol_surface.view.style import chart_colors
+from vol_surface.view.style import BORDER, CARD, MUTED, SURFACE_RAMP
 
 Array = NDArray[np.float64]
 
@@ -54,10 +54,9 @@ class _Box:
 class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
     def __init__(self) -> None:
         super().__init__()
-        self._colors = chart_colors()
         self._font = QFont(self.font())
         self._font.setPointSize(9)
-        self.setBackgroundColor(self._colors.background)
+        self.setBackgroundColor(CARD)
         self.setCameraPosition(distance=21, elevation=22, azimuth=-55)
 
     def clear_surface(self) -> None:
@@ -81,7 +80,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
 
         grid_x, grid_y = np.meshgrid(x, y)
         points = box.place(np.stack([grid_x, grid_y, z], axis=-1))
-        ramp = pg.ColorMap(None, [pg.mkColor(color) for color in self._colors.ramp])
+        ramp = pg.ColorMap(None, [pg.mkColor(color) for color in SURFACE_RAMP])
         height = np.nan_to_num((z.ravel() - bottom) / (top - bottom))
         self.addItem(
             gl.GLMeshItem(
@@ -95,7 +94,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         for line in (*points[::_LINE_EVERY], *points.swapaxes(0, 1)[::_LINE_EVERY]):
             known = line[np.isfinite(line[:, 2])]
             if len(known) > 1:
-                self._add_line(known + _LINE_LIFT, self._colors.background, 0.5)
+                self._add_line(known + _LINE_LIFT, CARD, 0.5)
 
     def _add_axes(self, box: _Box) -> None:
         """Grid lines on the floor and the two back walls, with tick labels and titles."""
@@ -117,7 +116,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         self._add_text(box, (x0, y0, z1), (0, 0, 0.8), "Implied volatility")
 
     def _add_grid_line(self, box: _Box, corners: list[tuple[float, float, float]]) -> None:
-        self._add_line(box.place(np.array(corners)), self._colors.axis)
+        self._add_line(box.place(np.array(corners)), BORDER)
 
     def _add_line(self, points: Array, color: str, opacity: float = 1.0) -> None:
         red, green, blue, _ = pg.mkColor(color).getRgbF()
@@ -142,7 +141,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             gl.GLTextItem(
                 pos=position,
                 text=text,
-                color=pg.mkColor(self._colors.text),
+                color=pg.mkColor(MUTED),
                 font=self._font,
                 alignment=Qt.AlignmentFlag.AlignCenter,
                 glOptions="translucent",

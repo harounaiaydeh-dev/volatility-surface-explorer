@@ -52,6 +52,7 @@ from vol_surface.view.arbitrage_view import ArbitrageView
 from vol_surface.view.chain_view import ChainView
 from vol_surface.view.main_window import MainWindow
 from vol_surface.view.pricing_view import PricingView
+from vol_surface.view.style import apply_theme
 from vol_surface.view.surface_view import SurfaceView
 
 INTEREST_RATE = 0.04  # annual; change this if market rates move a lot
@@ -139,6 +140,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("volatility-surface-explorer")
+    apply_theme(app)
     gateway: OptionsChainGateway
     if args.demo:
         gateway, ticker = DemoGateway(now), DEMO_TICKER

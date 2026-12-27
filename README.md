@@ -116,7 +116,8 @@ volatility-surface-explorer/
       smile_plot.py             2D smile chart
       ticker_bar.py             Ticker box that runs a task in the background
       text_table.py             Read-only table, shared by screens
-      style.py                  Colours and small helpers
+      card.py                   Titled panel, shared by screens
+      style.py                  Colours, stylesheet and small helpers
       worker.py                 Runs slow work off the UI thread
     app/
       main.py

@@ -6,20 +6,18 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
-    QVBoxLayout,
     QWidget,
 )
 
 from vol_surface.interface_adapters.price_option.controller import PriceOptionController
 from vol_surface.interface_adapters.price_option.state import PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
-
-ERROR_STYLE = "color: #d64545;"
+from vol_surface.view.card import Card
+from vol_surface.view.style import ERROR_STYLE
 
 # (field name, label, starting value)
 FIELDS = (
@@ -72,32 +70,33 @@ class PricingView(QWidget):
         self._show(view_model.state)
 
     def _build_form(self) -> QWidget:
-        box = QGroupBox("Option")
-        form = QFormLayout(box)
+        card = Card("Option")
+        form = QFormLayout()
         for name, label, value in FIELDS:
             line_edit = QLineEdit(value)
             line_edit.returnPressed.connect(self._submit)
             error = QLabel()
             error.setStyleSheet(ERROR_STYLE)
-            form.addRow(label, line_edit)
+            form.addRow(_field_label(label), line_edit)
             form.addRow("", error)
             self.inputs[name] = line_edit
             self.field_errors[name] = error
-        form.addRow("Type", self.option_type)
-        form.addRow("Pricing model", self.model)
+        form.addRow(_field_label("Type"), self.option_type)
+        form.addRow(_field_label("Pricing model"), self.model)
         form.addRow(self.price_button)
-        return box
+        card.body.addLayout(form)
+        card.body.addStretch()
+        return card
 
     def _build_results(self) -> QWidget:
-        box = QGroupBox("Result")
-        layout = QVBoxLayout(box)
-        layout.addWidget(self.error)
-        layout.addWidget(self.price)
-        layout.addWidget(self.standard_error)
-        layout.addLayout(self.greeks)
-        layout.addWidget(self.greeks_note)
-        layout.addStretch()
-        return box
+        card = Card("Result")
+        card.body.addWidget(self.error)
+        card.body.addWidget(self.price)
+        card.body.addWidget(self.standard_error)
+        card.body.addLayout(self.greeks)
+        card.body.addWidget(self.greeks_note)
+        card.body.addStretch()
+        return card
 
     def _submit(self) -> None:
         self._controller.price(
@@ -129,3 +128,10 @@ class PricingView(QWidget):
             if name in state.field_errors:
                 line_edit.setFocus()
                 break
+
+
+def _field_label(text: str) -> QLabel:
+    """As tall as the field beside it, so that the two line up."""
+    label = QLabel(text)
+    label.setMinimumHeight(36)
+    return label
