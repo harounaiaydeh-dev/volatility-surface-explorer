@@ -1,7 +1,9 @@
 """Contract tests every gateway must pass, then tests of each gateway's own behaviour."""
 
 import math
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -237,6 +239,23 @@ def test_other_errors_do_not_fall_back_to_saved_data(cached: CacheSetup) -> None
     cached.source.error = UnknownTickerError()
     with pytest.raises(UnknownTickerError):
         cached.gateway.load("DEMO")
+
+
+def test_simultaneous_requests_share_one_download(tmp_path: Path) -> None:
+    downloads: list[str] = []
+
+    class SlowGateway(OptionsChainGateway):
+        def load(self, ticker: str) -> LoadedChain:
+            downloads.append(ticker)
+            time.sleep(0.1)  # long enough for the other requests to arrive
+            return DemoGateway(clock).load(ticker)
+
+    cache = SqliteChainCache(tmp_path / "chains.sqlite")
+    gateway = CachedGateway(SlowGateway(), cache, timedelta(minutes=15), clock)
+    with ThreadPoolExecutor() as pool:
+        loaded = list(pool.map(gateway.load, ["DEMO"] * 3))
+    assert downloads == ["DEMO"]
+    assert loaded[0] == loaded[1] == loaded[2]
 
 
 def test_broken_cache_file_acts_like_an_empty_cache(tmp_path: Path) -> None:
