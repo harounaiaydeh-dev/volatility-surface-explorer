@@ -55,7 +55,7 @@ def test_errors_replace_the_previous_result() -> None:
     presenter, view_model = setup()
     presenter.present_success(OUTPUT)
     presenter.present_invalid_input({"spot": InputProblem.NOT_POSITIVE})
-    assert view_model.state == PriceOptionState(field_errors={"spot": "Must be greater than zero"})
+    assert view_model.state == PriceOptionState(field_errors={"spot": "Must be above zero"})
     presenter.present_calculation_failure()
     assert view_model.state.error
     assert not view_model.state.field_errors

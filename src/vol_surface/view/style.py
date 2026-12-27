@@ -26,6 +26,8 @@ SURFACE_RAMP = ("#177564", "#1d8d79", "#27a68f", "#45c3aa", "#84dac7", "#c2efe4"
 ERROR_STYLE = f"color: {ERROR};"
 MUTED_STYLE = f"color: {MUTED};"
 
+NO_VALUE = "\N{EN DASH}"  # stands in for a number that could not be worked out
+
 _STYLESHEET = f"""
 QWidget {{ color: {TEXT}; font-size: 13px; }}
 QMainWindow, QStackedWidget {{ background: {BACKGROUND}; }}

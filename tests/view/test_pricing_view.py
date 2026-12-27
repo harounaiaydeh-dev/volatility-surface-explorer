@@ -8,7 +8,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from vol_surface.app.main import build_pricing_view
-from vol_surface.view.pricing_view import PricingView
+from vol_surface.view.pricing_view import TYPING_PAUSE_MS, PricingView
+from vol_surface.view.style import NO_VALUE
 
 
 @pytest.fixture
@@ -21,8 +22,14 @@ def view() -> Iterator[PricingView]:
     view.close()
 
 
-def click(view: PricingView) -> None:
-    QTest.mouseClick(view.price_button, Qt.MouseButton.LeftButton)
+def fill(view: PricingView, field: str, text: str) -> None:
+    """Replace a field's text as a user would, then wait for the pause that prices it."""
+    box = view.fields[field].input
+    box.setFocus()
+    box.selectAll()
+    QTest.keyClick(box, Qt.Key.Key_Backspace)
+    QTest.keyClicks(box, text)
+    QTest.qWait(TYPING_PAUSE_MS + 50)
 
 
 def greeks(view: PricingView) -> dict[str, str]:
@@ -33,51 +40,80 @@ def marked(view: PricingView) -> set[str]:
     return {name for name, field in view.fields.items() if field.error.text()}
 
 
-def test_prices_a_call_then_a_put(view: PricingView) -> None:
-    assert not view.price.isVisible()
-    click(view)
+def test_opens_with_a_price(view: PricingView) -> None:
     assert view.price.text() == "10.4506"
-    assert not view.standard_error.isVisible()
+    assert not view.price_note.text()
     assert greeks(view)["Delta"] == "0.6368"
-
-    view.option_type.buttons["put"].click()
-    click(view)
-    assert view.price.text() == "5.5735"
-    assert greeks(view)["Delta"] == "-0.3632"
     assert list(greeks(view)) == ["Delta", "Gamma", "Vega", "Theta", "Rho"]
 
 
-def test_enter_key_submits(view: PricingView) -> None:
-    QTest.keyClick(view.fields["strike"].input, Qt.Key.Key_Return)
-    assert view.price.text() == "10.4506"
+def test_switching_type_reprices(view: PricingView) -> None:
+    view.option_type.buttons["put"].click()
+    assert view.price.text() == "5.5735"
+    assert greeks(view)["Delta"] == "-0.3632"
+
+
+def test_price_follows_typing(view: PricingView) -> None:
+    fill(view, "volatility", "30")
+    assert view.price.text() == "14.2313"
+
+
+def test_half_typed_numbers_are_not_marked(view: PricingView) -> None:
+    box = view.fields["spot"].input
+    box.selectAll()
+    QTest.keyClick(box, Qt.Key.Key_Backspace)
+    assert not marked(view)
+    QTest.keyClicks(box, "100")
+    QTest.qWait(TYPING_PAUSE_MS + 50)
+    assert not marked(view)
+
+
+def test_enter_key_does_not_wait(view: PricingView) -> None:
+    box = view.fields["volatility"].input
+    box.selectAll()
+    QTest.keyClicks(box, "30")
+    QTest.keyClick(box, Qt.Key.Key_Return)
+    assert view.price.text() == "14.2313"
 
 
 def test_monte_carlo_shows_its_error_and_greeks_note(view: PricingView) -> None:
     view.model.buttons["Monte Carlo"].click()
-    click(view)
     assert float(view.price.text()) == pytest.approx(10.45, abs=0.5)
-    assert view.standard_error.isVisible()
+    assert "standard error" in view.price_note.text()
     assert "Black-Scholes" in view.greeks_note.text()
 
 
 def test_bad_fields_are_marked_and_the_old_price_cleared(view: PricingView) -> None:
-    click(view)
-    view.fields["spot"].input.setText("abc")
-    view.fields["volatility"].input.setText("0")
-    click(view)
+    fill(view, "spot", "abc")
+    fill(view, "volatility", "0")
     assert marked(view) == {"spot", "volatility"}
-    assert not view.price.isVisible()
-    assert set(greeks(view).values()) == {"\N{EN DASH}"}
+    assert view.price.text() == NO_VALUE
+    assert set(greeks(view).values()) == {NO_VALUE}
 
-    view.fields["spot"].input.setText("100")
-    view.fields["volatility"].input.setText("20")
-    click(view)
+    fill(view, "spot", "100")
+    fill(view, "volatility", "20")
     assert view.price.text() == "10.4506"
     assert not marked(view)
 
 
+def test_errors_do_not_move_the_cursor(view: PricingView) -> None:
+    fill(view, "spot", "abc")
+    fill(view, "strike", "90")
+    assert marked(view) == {"spot"}
+    assert view.focusWidget() is view.fields["strike"].input
+
+
 def test_extreme_inputs_show_a_message(view: PricingView) -> None:
-    view.fields["volatility"].input.setText("1e200")
-    click(view)
-    assert view.error.isVisible()
-    assert not view.price.isVisible()
+    fill(view, "volatility", "1e200")
+    assert "too extreme" in view.price_note.text()
+    assert view.price.text() == NO_VALUE
+
+
+def test_tiles_stay_put_when_the_price_goes(view: PricingView) -> None:
+    before = view.greeks["Delta"].pos()
+    fill(view, "spot", "abc")
+    assert view.greeks["Delta"].pos() == before
+    fill(view, "spot", "100")
+    view.model.buttons["Monte Carlo"].click()
+    QApplication.processEvents()
+    assert view.greeks["Delta"].pos() == before

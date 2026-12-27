@@ -4,13 +4,14 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from vol_surface.interface_adapters.price_option.state import GreekState
-from vol_surface.view.style import MUTED_STYLE
+from vol_surface.view.style import MUTED_STYLE, NO_VALUE
 
 
 class GreekTile(QFrame):
     def __init__(self) -> None:
         super().__init__()
         self.setObjectName("card")
+        self.setMinimumWidth(150)  # fits most values, so the layout does not follow the digits
         self.name = QLabel()
         self.value = QLabel()
         self.value.setStyleSheet("font-size: 22px; font-weight: 600;")
@@ -30,4 +31,4 @@ class GreekTile(QFrame):
 
     def clear(self) -> None:
         """Keep the name and meaning, but show that there is no value."""
-        self.value.setText("\N{EN DASH}")
+        self.value.setText(NO_VALUE)

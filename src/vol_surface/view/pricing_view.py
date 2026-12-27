@@ -1,14 +1,16 @@
-"""The pricing screen: a form on the left, the price and Greeks on the right."""
+"""The pricing screen: a form on the left, the price and Greeks on the right.
+
+There is no button. The price follows the form, which every model is fast enough for.
+"""
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLayout,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -19,7 +21,7 @@ from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.greek_tile import GreekTile
 from vol_surface.view.segmented_control import SegmentedControl
-from vol_surface.view.style import ERROR_STYLE, show_text
+from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, NO_VALUE, show_text
 from vol_surface.view.text_field import TextField
 
 # (field name, label, starting value)
@@ -31,6 +33,8 @@ FIELDS = (
     ("dividend_yield", "Dividend yield (%)", "0"),
     ("volatility", "Volatility (%)", "20"),
 )
+
+TYPING_PAUSE_MS = 250
 
 
 class PricingView(QWidget):
@@ -46,23 +50,26 @@ class PricingView(QWidget):
         self.fields = {name: TextField(label, value) for name, label, value in FIELDS}
         self.option_type = SegmentedControl([("Call", "call"), ("Put", "put")])
         self.model = SegmentedControl([(name, name) for name in model_names])
-        self.price_button = QPushButton("Calculate price")
-        self.price_button.clicked.connect(self._submit)
+        # Waits for a pause in typing, so that half-typed numbers are not marked as wrong.
+        self._typing = QTimer(self)
+        self._typing.setSingleShot(True)
+        self._typing.setInterval(TYPING_PAUSE_MS)
+        self._typing.timeout.connect(self._submit)
 
         self.price = QLabel()
         self.price.setStyleSheet("font-size: 44px; font-weight: 600;")
-        self.standard_error = QLabel()
+        self.price_note = QLabel()  # how precise the price is, or why there is none
+        self.price_note.setMinimumHeight(18)  # always there, so that the tiles below stay put
         self.greeks: dict[str, GreekTile] = {}
         self._greek_grid = QGridLayout()
         self._greek_grid.setSpacing(12)
         for column in range(6):
             self._greek_grid.setColumnStretch(column, 1)
         self.greeks_note = QLabel()
-        self.error = QLabel()
-        self.error.setStyleSheet(ERROR_STYLE)
-        for label in (self.price, self.standard_error):
+        self.greeks_note.setStyleSheet(MUTED_STYLE)
+        for label in (self.price, self.price_note):
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        for label in (self.greeks_note, self.error):
+        for label in (self.greeks_note, self.price_note):
             label.setWordWrap(True)
 
         layout = QHBoxLayout(self)
@@ -70,7 +77,9 @@ class PricingView(QWidget):
         layout.addLayout(self._build_results(), 1)
 
         view_model.subscribe(self._show)
-        self._show(view_model.state)
+        self.option_type.changed.connect(self._submit)
+        self.model.changed.connect(self._submit)
+        self._submit()
 
     def _build_form(self) -> QWidget:
         card = Card("Option")
@@ -78,18 +87,21 @@ class PricingView(QWidget):
         grid = QGridLayout()
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(4)
+        for column in range(2):
+            grid.setColumnStretch(column, 1)
+            grid.setColumnMinimumWidth(column, 130)  # room for the error messages
         for position, field in enumerate(self.fields.values()):
+            field.input.textEdited.connect(lambda _: self._typing.start())
             field.input.returnPressed.connect(self._submit)
             grid.addWidget(field, *divmod(position, 2))
         card.body.addLayout(grid)
         card.body.addWidget(QLabel("Pricing model"))
         card.body.addWidget(self.model)
-        card.body.addWidget(self.price_button)
         return card
 
     def _build_results(self) -> QLayout:
         card = Card("Price")
-        for label in (self.error, self.price, self.standard_error):
+        for label in (self.price, self.price_note):
             card.body.addWidget(label)
         column = QVBoxLayout()
         column.setSpacing(12)
@@ -104,6 +116,7 @@ class PricingView(QWidget):
         return column
 
     def _submit(self) -> None:
+        self._typing.stop()
         self._controller.price(
             **{name: field.input.text() for name, field in self.fields.items()},
             option_type=self.option_type.value,
@@ -111,13 +124,10 @@ class PricingView(QWidget):
         )
 
     def _show(self, state: PriceOptionState) -> None:
-        for label, text in (
-            (self.price, state.price),
-            (self.standard_error, state.standard_error),
-            (self.greeks_note, state.greeks_note),
-            (self.error, state.error),
-        ):
-            show_text(label, text)
+        self.price.setText(state.price or NO_VALUE)
+        self.price_note.setText(state.error or state.standard_error)
+        self.price_note.setStyleSheet(ERROR_STYLE if state.error else MUTED_STYLE)
+        show_text(self.greeks_note, state.greeks_note)
         for name, field in self.fields.items():
             field.show_error(state.field_errors.get(name, ""))
 
@@ -128,11 +138,6 @@ class PricingView(QWidget):
         if not state.greeks:  # keep the tiles, so that the screen does not jump
             for tile in self.greeks.values():
                 tile.clear()
-
-        for name, field in self.fields.items():
-            if name in state.field_errors:
-                field.input.setFocus()
-                break
 
     def _add_tile(self, name: str) -> None:
         """Two tiles on the first row, then three on each row after it."""

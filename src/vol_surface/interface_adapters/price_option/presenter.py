@@ -8,8 +8,8 @@ from vol_surface.use_cases.price_option.output_boundary import PriceOptionOutput
 from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOptionOutputData
 
 MESSAGES = {
-    InputProblem.NOT_A_NUMBER: "Enter a number, such as 100 or 0.5",
-    InputProblem.NOT_POSITIVE: "Must be greater than zero",
+    InputProblem.NOT_A_NUMBER: "Enter a number",
+    InputProblem.NOT_POSITIVE: "Must be above zero",
 }
 
 

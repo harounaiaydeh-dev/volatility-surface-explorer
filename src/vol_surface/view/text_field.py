@@ -1,6 +1,6 @@
 """A labelled text box with room for an error message below it."""
 
-from PySide6.QtWidgets import QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QLineEdit, QSizePolicy, QVBoxLayout, QWidget
 
 from vol_surface.view.style import ERROR_STYLE
 
@@ -13,7 +13,9 @@ class TextField(QWidget):
         heading.setBuddy(self.input)
         self.error = QLabel()
         self.error.setStyleSheet(f"{ERROR_STYLE} font-size: 12px;")
-        self.error.setFixedHeight(18)  # always there, so that a message moves nothing
+        # Always there, and no wider than the box, so that a message moves nothing.
+        self.error.setFixedHeight(18)
+        self.error.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
