@@ -38,6 +38,10 @@ QFrame#card {{
 }}
 QLabel#cardTitle {{ font-size: 15px; font-weight: 600; }}
 
+QFrame#sidebar {{ background: {SIDEBAR}; border: none; border-right: 1px solid {BORDER}; }}
+QLabel#appTitle {{ font-size: 15px; font-weight: 700; padding: 0 12px; }}
+QLabel#screenTitle {{ font-size: 24px; font-weight: 600; }}
+
 QLineEdit, QComboBox {{
     background: {FIELD};
     border: 1px solid {BORDER};
@@ -75,6 +79,19 @@ QPushButton {{
 QPushButton:hover {{ background: {ACCENT_HOVER}; }}
 QPushButton:focus {{ border-color: {TEXT}; }}
 QPushButton:disabled {{ background: {FIELD}; border-color: {BORDER}; color: {MUTED}; }}
+
+QPushButton#navigation {{
+    background: transparent;
+    color: {MUTED};
+    border-color: transparent;
+    padding: 0 12px;
+    min-height: 38px;
+    text-align: left;
+    font-weight: 500;
+}}
+QPushButton#navigation:hover {{ background: {CARD}; color: {TEXT}; }}
+QPushButton#navigation:checked {{ background: {FIELD}; color: {TEXT}; }}
+QPushButton#navigation:focus {{ border-color: {MUTED}; }}
 
 QTableWidget {{
     background: {CARD};

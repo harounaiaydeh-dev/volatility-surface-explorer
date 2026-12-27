@@ -151,10 +151,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         gateway, ticker = build_live_gateway(Path(cache_folder) / "chains.sqlite"), ""
 
     window = MainWindow()
-    window.tabs.addTab(build_pricing_view(), "Pricing")
-    window.tabs.addTab(build_chain_view(gateway, ticker), "Options chain")
-    window.tabs.addTab(build_surface_view(gateway, ticker), "Volatility surface")
-    window.tabs.addTab(build_arbitrage_view(gateway, ticker), "Arbitrage")
+    window.add_screen(build_pricing_view(), "Pricing", "pricing")
+    window.add_screen(build_chain_view(gateway, ticker), "Options chain", "chain")
+    window.add_screen(build_surface_view(gateway, ticker), "Volatility surface", "surface")
+    window.add_screen(build_arbitrage_view(gateway, ticker), "Arbitrage", "arbitrage")
     window.show()
     return app.exec()
 

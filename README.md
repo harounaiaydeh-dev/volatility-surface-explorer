@@ -109,6 +109,7 @@ volatility-surface-explorer/
       scipy_interpolator.py     Implements SurfaceInterpolator
     view/
       main_window.py
+      sidebar.py                Navigation between screens
       pricing_view.py
       chain_view.py
       surface_view.py
@@ -118,6 +119,7 @@ volatility-surface-explorer/
       text_table.py             Read-only table, shared by screens
       card.py                   Titled panel, shared by screens
       style.py                  Colours, stylesheet and small helpers
+      icons/
       worker.py                 Runs slow work off the UI thread
     app/
       main.py
