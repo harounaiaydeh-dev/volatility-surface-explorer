@@ -4,11 +4,8 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import date
 
-from vol_surface.domain.arbitrage.arbitrage_check import ArbitrageViolation
+from vol_surface.domain.arbitrage.arbitrage_check import MIN_PROFIT, ArbitrageViolation
 from vol_surface.domain.option import OptionQuote, OptionType
-
-# Far below one cent, so it hides rounding error but no real profit.
-_MIN_PROFIT = 1e-6
 
 
 def by_expiry_and_type(
@@ -37,11 +34,11 @@ def profitable_pairs(
         contract = quote.contract
         if best is not None:
             profit = quote.bid + offset(contract.strike) - best_cost
-            if profit > _MIN_PROFIT:
+            if profit > MIN_PROFIT:
                 yield ArbitrageViolation(
                     expiry=quote.expiry,
                     option_type=contract.option_type,
-                    buy_strike=best.contract.strike,
+                    buy_strikes=(best.contract.strike,),
                     sell_strike=contract.strike,
                     profit=profit,
                 )

@@ -25,13 +25,13 @@ def find(*quotes: OptionQuote) -> list[ArbitrageViolation]:
 def test_calls_further_apart_than_their_strikes() -> None:
     """Selling the 100 and buying the 110 brings in 12 and can cost at most 10."""
     assert find(quote(100, 15, 15.5), quote(110, 2.5, 3)) == [
-        ArbitrageViolation(JANUARY, CALL, buy_strike=110, sell_strike=100, profit=2)
+        ArbitrageViolation(JANUARY, CALL, buy_strikes=(110,), sell_strike=100, profit=2)
     ]
 
 
 def test_puts_further_apart_than_their_strikes() -> None:
     assert find(quote(100, 2.5, 3, PUT), quote(110, 15, 15.5, PUT)) == [
-        ArbitrageViolation(JANUARY, PUT, buy_strike=100, sell_strike=110, profit=2)
+        ArbitrageViolation(JANUARY, PUT, buy_strikes=(100,), sell_strike=110, profit=2)
     ]
 
 
@@ -61,7 +61,7 @@ def test_different_expiries_and_types_are_not_compared() -> None:
 def test_buys_the_strike_that_leaves_the_most_profit() -> None:
     quotes = quote(100, 20, 20.5), quote(105, 11.5, 12), quote(110, 2.5, 3)
     violations = [v for v in find(*quotes) if v.sell_strike == 100]
-    assert [(v.buy_strike, v.profit) for v in violations] == [(110, 7)]
+    assert [(v.buy_strikes, v.profit) for v in violations] == [((110,), 7)]
 
 
 def test_option_nobody_is_selling_cannot_be_bought() -> None:

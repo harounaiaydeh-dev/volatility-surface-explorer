@@ -7,6 +7,9 @@ from datetime import date
 
 from vol_surface.domain.option import OptionQuote, OptionType
 
+# Far below one cent, so it hides rounding error but no real profit.
+MIN_PROFIT = 1e-6
+
 
 @dataclass(frozen=True, slots=True)
 class ArbitrageViolation:
@@ -14,9 +17,9 @@ class ArbitrageViolation:
 
     expiry: date
     option_type: OptionType
-    buy_strike: float
+    buy_strikes: tuple[float, ...]
     sell_strike: float
-    profit: float  # per share, after paying the ask and receiving the bid
+    profit: float  # per share sold, after paying the ask and receiving the bid
 
 
 class ArbitrageCheck(ABC):
