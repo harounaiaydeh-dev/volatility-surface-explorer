@@ -1,23 +1,16 @@
 """The options chain screen: a ticker box above the table of quotes that passed the filters."""
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (
-    QAbstractItemView,
-    QHeaderView,
-    QLabel,
-    QTableWidget,
-    QTableWidgetItem,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.load_chain.controller import LoadChainController
 from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.style import ERROR_STYLE, show_text
+from vol_surface.view.text_table import TextTable
 from vol_surface.view.ticker_bar import TickerBar
 
-TEXT_COLUMNS = {"Expiry", "Type"}  # the rest are numbers, aligned right
+NUMBER_COLUMNS = {"Strike", "Bid", "Ask", "Volume", "Open interest"}
 
 
 class ChainView(QWidget):
@@ -42,13 +35,7 @@ class ChainView(QWidget):
         self.summary = QLabel()
         self.removed = QLabel()
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setHorizontalHeaderLabels(COLUMNS)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setAlternatingRowColors(True)
+        self.table = TextTable(COLUMNS, numbers=NUMBER_COLUMNS)
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.bar)
@@ -69,13 +56,4 @@ class ChainView(QWidget):
         show_text(self.notice, state.notice)
         show_text(self.summary, state.summary)
         show_text(self.removed, state.removed)
-
-        self.table.setRowCount(len(state.rows))
-        for row, texts in enumerate(state.rows):
-            for column, text in enumerate(texts):
-                item = QTableWidgetItem(text)
-                if COLUMNS[column] not in TEXT_COLUMNS:
-                    item.setTextAlignment(
-                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-                    )
-                self.table.setItem(row, column, item)
+        self.table.show_rows(state.rows)

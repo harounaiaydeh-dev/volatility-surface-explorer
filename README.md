@@ -115,6 +115,7 @@ volatility-surface-explorer/
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
       ticker_bar.py             Ticker box that runs a task in the background
+      text_table.py             Read-only table, shared by screens
       style.py                  Colours and small helpers
       worker.py                 Runs slow work off the UI thread
     app/
