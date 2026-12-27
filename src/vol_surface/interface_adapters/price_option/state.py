@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 class GreekState:
     name: str
     value: str
-    meaning: str  # what the value is a change in, and for what
+    meaning: str  # the change that moves the price by `value`, such as "per day"
 
 
 @dataclass(frozen=True, slots=True)

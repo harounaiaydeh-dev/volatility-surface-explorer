@@ -118,6 +118,8 @@ volatility-surface-explorer/
       ticker_bar.py             Ticker box that runs a task in the background
       text_table.py             Read-only table, shared by screens
       greek_tile.py             One Greek on the pricing screen
+      text_field.py             Labelled text box with an error message
+      segmented_control.py      Row of buttons for choosing one option
       card.py                   Titled panel, shared by screens
       style.py                  Colours, stylesheet and small helpers
       icons/

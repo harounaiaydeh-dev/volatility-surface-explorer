@@ -36,7 +36,7 @@ QFrame#card {{
     border: 1px solid {BORDER};
     border-radius: 12px;
 }}
-QLabel#cardTitle {{ font-size: 15px; font-weight: 600; }}
+QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 15px; font-weight: 600; }}
 
 QFrame#sidebar {{ background: {SIDEBAR}; border: none; border-right: 1px solid {BORDER}; }}
 QLabel#appTitle {{ font-size: 15px; font-weight: 700; padding: 0 12px; }}
@@ -53,6 +53,7 @@ QLineEdit, QComboBox {{
 }}
 QLineEdit:hover, QComboBox:hover {{ border-color: {MUTED}; }}
 QLineEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
+QLineEdit[invalid="true"] {{ border-color: {ERROR}; }}
 QComboBox::drop-down {{ border: none; width: 32px; }}
 QComboBox::down-arrow {{
     image: url("{(ICONS / "chevron.svg").as_posix()}");
@@ -92,6 +93,19 @@ QPushButton#navigation {{
 QPushButton#navigation:hover {{ background: {CARD}; color: {TEXT}; }}
 QPushButton#navigation:checked {{ background: {FIELD}; color: {TEXT}; }}
 QPushButton#navigation:focus {{ border-color: {MUTED}; }}
+
+QFrame#segments {{ background: {FIELD}; border: 1px solid {BORDER}; border-radius: 8px; }}
+QPushButton#segment {{
+    background: transparent;
+    color: {MUTED};
+    border-color: transparent;
+    border-radius: 6px;
+    padding: 0 12px;
+    min-height: 26px;
+}}
+QPushButton#segment:hover {{ color: {TEXT}; }}
+QPushButton#segment:checked {{ background: {BORDER}; color: {ACCENT}; }}
+QPushButton#segment:focus {{ border-color: {TEXT}; }}
 
 QTableWidget {{
     background: {CARD};

@@ -31,17 +31,13 @@ class PriceOptionPresenter(PriceOptionOutputBoundary):
                 standard_error="" if error is None else f"± {_format(error)} standard error",
                 # Scaled from raw derivatives to the units traders quote.
                 greeks=(
+                    GreekState("Delta", _format(output_data.delta), "per 1.00 of spot"),
                     GreekState(
-                        "Delta", _format(output_data.delta), "Price change per 1.00 of spot"
+                        "Gamma", _format(output_data.gamma, 6), "in delta, per 1.00 of spot"
                     ),
-                    GreekState(
-                        "Gamma", _format(output_data.gamma, 6), "Delta change per 1.00 of spot"
-                    ),
-                    GreekState(
-                        "Vega", _format(output_data.vega / 100), "Price change per 1% volatility"
-                    ),
-                    GreekState("Theta", _format(output_data.theta / 365), "Price change per day"),
-                    GreekState("Rho", _format(output_data.rho / 100), "Price change per 1% rate"),
+                    GreekState("Vega", _format(output_data.vega / 100), "per 1% volatility"),
+                    GreekState("Theta", _format(output_data.theta / 365), "per day"),
+                    GreekState("Rho", _format(output_data.rho / 100), "per 1% interest rate"),
                 ),
                 greeks_note=(
                     f"{output_data.model} does not calculate Greeks. "

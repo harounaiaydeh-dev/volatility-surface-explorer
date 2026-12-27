@@ -4,13 +4,10 @@ from collections.abc import Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox,
-    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLayout,
-    QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -21,7 +18,9 @@ from vol_surface.interface_adapters.price_option.state import PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.greek_tile import GreekTile
-from vol_surface.view.style import ERROR_STYLE
+from vol_surface.view.segmented_control import SegmentedControl
+from vol_surface.view.style import ERROR_STYLE, show_text
+from vol_surface.view.text_field import TextField
 
 # (field name, label, starting value)
 FIELDS = (
@@ -44,13 +43,9 @@ class PricingView(QWidget):
         super().__init__()
         self._controller = controller
 
-        self.inputs: dict[str, QLineEdit] = {}
-        self.field_errors: dict[str, QLabel] = {}
-        self.option_type = QComboBox()
-        self.option_type.addItem("Call", "call")
-        self.option_type.addItem("Put", "put")
-        self.model = QComboBox()
-        self.model.addItems(model_names)
+        self.fields = {name: TextField(label, value) for name, label, value in FIELDS}
+        self.option_type = SegmentedControl([("Call", "call"), ("Put", "put")])
+        self.model = SegmentedControl([(name, name) for name in model_names])
         self.price_button = QPushButton("Calculate price")
         self.price_button.clicked.connect(self._submit)
 
@@ -71,7 +66,7 @@ class PricingView(QWidget):
             label.setWordWrap(True)
 
         layout = QHBoxLayout(self)
-        layout.addWidget(self._build_form(), 1)
+        layout.addWidget(self._build_form(), 1, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(self._build_results(), 1)
 
         view_model.subscribe(self._show)
@@ -79,21 +74,17 @@ class PricingView(QWidget):
 
     def _build_form(self) -> QWidget:
         card = Card("Option")
-        form = QFormLayout()
-        for name, label, value in FIELDS:
-            line_edit = QLineEdit(value)
-            line_edit.returnPressed.connect(self._submit)
-            error = QLabel()
-            error.setStyleSheet(ERROR_STYLE)
-            form.addRow(_field_label(label), line_edit)
-            form.addRow("", error)
-            self.inputs[name] = line_edit
-            self.field_errors[name] = error
-        form.addRow(_field_label("Type"), self.option_type)
-        form.addRow(_field_label("Pricing model"), self.model)
-        form.addRow(self.price_button)
-        card.body.addLayout(form)
-        card.body.addStretch()
+        card.body.addWidget(self.option_type)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(4)
+        for position, field in enumerate(self.fields.values()):
+            field.input.returnPressed.connect(self._submit)
+            grid.addWidget(field, *divmod(position, 2))
+        card.body.addLayout(grid)
+        card.body.addWidget(QLabel("Pricing model"))
+        card.body.addWidget(self.model)
+        card.body.addWidget(self.price_button)
         return card
 
     def _build_results(self) -> QLayout:
@@ -103,6 +94,10 @@ class PricingView(QWidget):
         column = QVBoxLayout()
         column.setSpacing(12)
         column.addWidget(card)
+        heading = QLabel("How the price reacts")
+        heading.setObjectName("sectionTitle")
+        column.addSpacing(8)
+        column.addWidget(heading)
         column.addLayout(self._greek_grid)
         column.addWidget(self.greeks_note)
         column.addStretch()
@@ -110,9 +105,9 @@ class PricingView(QWidget):
 
     def _submit(self) -> None:
         self._controller.price(
-            **{name: line_edit.text() for name, line_edit in self.inputs.items()},
-            option_type=self.option_type.currentData(),
-            model=self.model.currentText(),
+            **{name: field.input.text() for name, field in self.fields.items()},
+            option_type=self.option_type.value,
+            model=self.model.value,
         )
 
     def _show(self, state: PriceOptionState) -> None:
@@ -121,13 +116,10 @@ class PricingView(QWidget):
             (self.standard_error, state.standard_error),
             (self.greeks_note, state.greeks_note),
             (self.error, state.error),
-            *(
-                (label, state.field_errors.get(name, ""))
-                for name, label in self.field_errors.items()
-            ),
         ):
-            label.setText(text)
-            label.setVisible(bool(text))
+            show_text(label, text)
+        for name, field in self.fields.items():
+            field.show_error(state.field_errors.get(name, ""))
 
         for greek in state.greeks:
             if greek.name not in self.greeks:
@@ -137,9 +129,9 @@ class PricingView(QWidget):
             for tile in self.greeks.values():
                 tile.clear()
 
-        for name, line_edit in self.inputs.items():
+        for name, field in self.fields.items():
             if name in state.field_errors:
-                line_edit.setFocus()
+                field.input.setFocus()
                 break
 
     def _add_tile(self, name: str) -> None:
@@ -151,10 +143,3 @@ class PricingView(QWidget):
         else:
             row, column = divmod(position - 2, 3)
             self._greek_grid.addWidget(tile, row + 1, column * 2, 1, 2)
-
-
-def _field_label(text: str) -> QLabel:
-    """As tall as the field beside it, so that the two line up."""
-    label = QLabel(text)
-    label.setMinimumHeight(36)
-    return label

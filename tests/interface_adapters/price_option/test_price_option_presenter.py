@@ -29,11 +29,11 @@ def test_formats_results_in_quoted_units() -> None:
     assert view_model.state == PriceOptionState(
         price="1,234.5679",
         greeks=(
-            GreekState("Delta", "0.6368", "Price change per 1.00 of spot"),
-            GreekState("Gamma", "0.018762", "Delta change per 1.00 of spot"),
-            GreekState("Vega", "0.3752", "Price change per 1% volatility"),
-            GreekState("Theta", "-0.0176", "Price change per day"),
-            GreekState("Rho", "0.5323", "Price change per 1% rate"),
+            GreekState("Delta", "0.6368", "per 1.00 of spot"),
+            GreekState("Gamma", "0.018762", "in delta, per 1.00 of spot"),
+            GreekState("Vega", "0.3752", "per 1% volatility"),
+            GreekState("Theta", "-0.0176", "per day"),
+            GreekState("Rho", "0.5323", "per 1% interest rate"),
         ),
     )
 

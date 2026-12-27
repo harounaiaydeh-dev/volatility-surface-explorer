@@ -33,3 +33,7 @@ def test_surface_gets_lighter_with_volatility() -> None:
     ramp = [luminance(color) for color in style.SURFACE_RAMP]
     assert ramp == sorted(ramp)
     assert contrast(style.SURFACE_RAMP[0], style.CARD) >= 2  # the low end stays visible
+
+
+def test_selected_segment_is_readable() -> None:
+    assert contrast(style.ACCENT, style.BORDER) >= 4.5
