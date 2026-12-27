@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.interface_adapters.check_arbitrage.presenter import CheckArbitragePresenter
 from vol_surface.interface_adapters.check_arbitrage.state import COLUMNS, CheckArbitrageState
 from vol_surface.interface_adapters.view_model import ViewModel
@@ -37,7 +38,8 @@ def present(output: CheckArbitrageOutputData) -> CheckArbitrageState:
 
 def test_describes_each_kind_of_finding() -> None:
     state = present(replace(CLEAN, trades=(PAIR, BLEND), calendar=(DIP,)))
-    assert state.result == "Found 3 problems in 1,200 quotes."
+    assert state.facts[-2:] == (Fact("Quotes checked", "1,200"), Fact("Problems found", "3"))
+    assert not state.detail
     assert state.rows == (
         (
             "2030-01-18",
@@ -72,24 +74,21 @@ def test_places_calendar_findings_by_strike(log_moneyness: float, place: str) ->
 
 def test_finding_nothing_is_a_normal_result() -> None:
     state = present(CLEAN)
-    assert state.summary.startswith("ABC at 100.00")
-    assert state.result == "No arbitrage found in 1,200 quotes."
+    assert state.facts[-1] == Fact("Problems found", "0")
+    assert state.detail == "No arbitrage found."
     assert not state.rows
     assert not state.error
 
 
-def test_one_finding_is_singular() -> None:
-    assert present(replace(CLEAN, trades=(PAIR,))).result == "Found 1 problem in 1,200 quotes."
-
-
 def test_says_when_the_surface_was_not_checked() -> None:
-    assert "not compared" in present(replace(CLEAN, calendar=None)).result
+    assert "not compared" in present(replace(CLEAN, calendar=None)).detail
 
 
 def test_checking_no_quotes_is_not_a_clean_result() -> None:
-    result = present(replace(CLEAN, quotes_checked=0, calendar=None)).result
-    assert "No arbitrage found" not in result
-    assert "nothing to check" in result
+    state = present(replace(CLEAN, quotes_checked=0, calendar=None))
+    assert "No arbitrage found" not in state.detail
+    assert "nothing to check" in state.detail
+    assert "Problems found" not in {fact.name for fact in state.facts}
 
 
 @pytest.mark.parametrize("problem", LoadProblem)

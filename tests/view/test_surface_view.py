@@ -66,7 +66,7 @@ def test_selecting_an_expiry_shows_its_smile(view: SurfaceView) -> None:
 def test_errors_replace_the_previous_surface(view: SurfaceView) -> None:
     build(view, "demo")
     build(view, "nope")
-    assert "NOPE" in view.error.text()
+    assert "NOPE" in view.header.error.text()
     assert not view.charts.isVisible()
     assert view.expiry.count() == 0
     assert not view.surface.items

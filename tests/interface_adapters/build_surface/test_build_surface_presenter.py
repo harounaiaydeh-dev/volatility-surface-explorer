@@ -4,6 +4,7 @@ import pytest
 
 from vol_surface.interface_adapters.build_surface.presenter import BuildSurfacePresenter
 from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
+from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.build_surface.output_data import (
     BuildSurfaceOutputData,
@@ -37,9 +38,10 @@ def test_formats_a_surface_in_percentages() -> None:
         )
     )
     state = view_model.state
-    assert state.summary.startswith("ABC at 50.00")
+    assert state.facts[:2] == (Fact("Ticker", "ABC"), Fact("Spot price", "50.00"))
+    assert state.facts[-1] == Fact("Quotes used", "1,200 of 1,203")
     assert state.notice == "Showing data saved 2 hours ago."
-    assert state.usage == "Used 1,200 of 1,203 quotes. Left out: 2 too odd; 1 too old."
+    assert state.detail == "Left out: 2 too odd, 1 too old."
     assert state.surface is not None
     assert state.surface.volatilities == ((25, None), (50, 75))
     assert (state.smiles[0].label, state.smiles[0].volatilities) == ("2030-01-18", (25, 50))
@@ -49,7 +51,7 @@ def test_too_little_data_still_says_what_was_left_out() -> None:
     presenter, view_model = setup()
     presenter.present_too_little_data("ABC", USAGE)
     assert "too few" in view_model.state.error
-    assert "too odd" in view_model.state.usage
+    assert "too odd" in view_model.state.detail
     assert view_model.state.surface is None
 
 

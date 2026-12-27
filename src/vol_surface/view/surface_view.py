@@ -7,8 +7,9 @@ from vol_surface.interface_adapters.build_surface.controller import BuildSurface
 from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
+from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.smile_plot import SmilePlot
-from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, show_text
+from vol_surface.view.style import MUTED_STYLE
 from vol_surface.view.surface_plot import SurfacePlot
 from vol_surface.view.ticker_bar import TickerBar
 
@@ -28,12 +29,7 @@ class SurfaceView(QWidget):
         self.bar = TickerBar(controller.build, "Build surface", starting_ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
-        self.error = QLabel()
-        self.error.setStyleSheet(ERROR_STYLE)
-        self.notice = QLabel()
-        self.notice.setStyleSheet("font-weight: 600;")
-        self.summary = QLabel()
-        self.usage = QLabel()
+        self.header = ResultHeader()
 
         self.surface = SurfacePlot()
         self.expiry = QComboBox()
@@ -56,9 +52,7 @@ class SurfaceView(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.bar)
-        for label in (self.error, self.notice, self.summary, self.usage):
-            label.setWordWrap(True)
-            layout.addWidget(label)
+        layout.addWidget(self.header)
         layout.addWidget(self.charts, 1)
         layout.addStretch(0)
 
@@ -73,10 +67,7 @@ class SurfaceView(QWidget):
 
     def _show(self, state: BuildSurfaceState) -> None:
         self._state = state
-        show_text(self.error, state.error)
-        show_text(self.notice, state.notice)
-        show_text(self.summary, state.summary)
-        show_text(self.usage, state.usage)
+        self.header.show_result(state.error, state.notice, state.facts, state.detail)
 
         self.charts.setVisible(state.surface is not None)
         if state.surface is None:

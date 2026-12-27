@@ -8,9 +8,11 @@ from vol_surface.interface_adapters.build_surface.state import (
 from vol_surface.interface_adapters.chain_text import (
     LOAD_MESSAGES,
     MARKET_CLOSED_HINT,
-    count_by_reason,
+    Fact,
     describe_age,
-    describe_market,
+    describe_left_out,
+    market_facts,
+    usage_fact,
 )
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.build_surface.output_boundary import BuildSurfaceOutputBoundary
@@ -18,12 +20,8 @@ from vol_surface.use_cases.build_surface.output_data import BuildSurfaceOutputDa
 from vol_surface.use_cases.filtered_chain import LoadProblem
 
 
-def _usage(usage: QuoteUsage) -> str:
-    total = usage.used + sum(usage.left_out.values())
-    text = f"Used {usage.used:,} of {total:,} quotes."
-    if usage.left_out:
-        text += f" Left out: {count_by_reason(usage.left_out)}."
-    return text
+def _quotes_used(usage: QuoteUsage) -> Fact:
+    return usage_fact("Quotes used", usage.used, usage.left_out)
 
 
 class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
@@ -34,14 +32,17 @@ class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
         surface = output_data.surface
         self._view_model.update(
             BuildSurfaceState(
-                summary=describe_market(
-                    output_data.ticker,
-                    output_data.spot,
-                    output_data.rate,
-                    output_data.dividend_yield,
+                facts=(
+                    *market_facts(
+                        output_data.ticker,
+                        output_data.spot,
+                        output_data.rate,
+                        output_data.dividend_yield,
+                    ),
+                    _quotes_used(output_data.usage),
                 ),
                 notice=describe_age(output_data.age, output_data.is_offline_copy),
-                usage=_usage(output_data.usage),
+                detail=describe_left_out(output_data.usage.left_out),
                 spot=output_data.spot,
                 surface=SurfaceState(
                     log_moneyness=surface.log_moneyness,
@@ -74,6 +75,7 @@ class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
                     f"{ticker} has too few reliable quotes or expiries to build a surface. "
                     f"{MARKET_CLOSED_HINT}"
                 ),
-                usage=_usage(usage),
+                facts=(_quotes_used(usage),),
+                detail=describe_left_out(usage.left_out),
             )
         )

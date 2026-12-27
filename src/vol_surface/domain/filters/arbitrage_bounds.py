@@ -9,7 +9,7 @@ from vol_surface.domain.pricing.bounds import price_bounds
 class ArbitrageBoundsFilter(QuoteFilter):
     @property
     def reason(self) -> str:
-        return "price outside the no-arbitrage bounds"
+        return "outside the no-arbitrage bounds"
 
     def accepts(self, quote: OptionQuote, market: MarketInputs) -> bool:
         lower, upper = price_bounds(quote.contract, market)

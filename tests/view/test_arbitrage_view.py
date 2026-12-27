@@ -35,7 +35,7 @@ def check(view: ArbitrageView, ticker: str) -> None:
 def test_finds_the_overpriced_demo_call_and_nothing_else(view: ArbitrageView) -> None:
     """Each price check catches it in its own way. The surface is not affected."""
     check(view, "demo")
-    assert "Found 3 problems" in view.result.text()
+    assert view.header.facts["Problems found"] == "3"
     assert view.table.rowCount() == 3
     problems = set()
     for row in range(3):
@@ -49,6 +49,6 @@ def test_finds_the_overpriced_demo_call_and_nothing_else(view: ArbitrageView) ->
 def test_errors_replace_the_previous_result(view: ArbitrageView) -> None:
     check(view, "demo")
     check(view, "nope")
-    assert "NOPE" in view.error.text()
+    assert "NOPE" in view.header.error.text()
     assert view.table.rowCount() == 0
-    assert not view.result.isVisible()
+    assert not view.header.facts

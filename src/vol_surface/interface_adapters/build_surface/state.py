@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from vol_surface.interface_adapters.chain_text import Fact
+
 
 @dataclass(frozen=True, slots=True)
 class SurfaceState:
@@ -23,9 +25,9 @@ class SmileState:
 class BuildSurfaceState:
     """Empty values mean there is nothing to show."""
 
-    summary: str = ""
+    facts: tuple[Fact, ...] = ()
     notice: str = ""  # something the user should know about the data's age
-    usage: str = ""
+    detail: str = ""  # what was left out, and why
     error: str = ""
     spot: float = 0.0
     surface: SurfaceState | None = None

@@ -13,7 +13,7 @@ class LiquidityFilter(QuoteFilter):
 
     @property
     def reason(self) -> str:
-        return "no bid or ask, or too little trading"
+        return "illiquid"
 
     def accepts(self, quote: OptionQuote, market: MarketInputs) -> bool:
         return (

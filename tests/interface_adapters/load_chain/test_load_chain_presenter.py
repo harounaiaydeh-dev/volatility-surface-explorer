@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.interface_adapters.load_chain.presenter import LoadChainPresenter
 from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState
 from vol_surface.interface_adapters.view_model import ViewModel
@@ -33,8 +34,14 @@ def present(output: LoadChainOutputData) -> LoadChainState:
 def test_formats_a_chain() -> None:
     state = present(OUTPUT)
     assert state == LoadChainState(
-        summary=("ABC at 1,234.50. Assumes a 4.00% interest rate and a 1.25% dividend yield."),
-        removed="Kept 1 of 4 quotes. Removed: 2 too odd; 1 too old.",
+        facts=(
+            Fact("Ticker", "ABC"),
+            Fact("Spot price", "1,234.50"),
+            Fact("Assumed rate", "4.00%"),
+            Fact("Dividend yield", "1.25%"),
+            Fact("Quotes kept", "1 of 4"),
+        ),
+        detail="Left out: 2 too odd, 1 too old.",
         rows=(("2030-01-18", "1,200.00", "Put", "9.50", "10.00", "1,500", "0"),),
     )
     assert len(state.rows[0]) == len(COLUMNS)
@@ -58,7 +65,13 @@ def test_offline_copy_is_always_announced() -> None:
 
 
 def test_explains_an_empty_result() -> None:
-    assert "market is closed" in present(replace(OUTPUT, quotes=())).removed
+    detail = present(replace(OUTPUT, quotes=())).detail
+    assert detail.startswith("Left out: 2 too odd")
+    assert "market is closed" in detail
+
+
+def test_says_nothing_when_nothing_was_left_out() -> None:
+    assert present(replace(OUTPUT, removed={})).detail == ""
 
 
 @pytest.mark.parametrize("problem", LoadProblem)

@@ -13,7 +13,7 @@ class SpreadFilter(QuoteFilter):
 
     @property
     def reason(self) -> str:
-        return "bid and ask too far apart, or crossed"
+        return "with a wide or crossed spread"
 
     def accepts(self, quote: OptionQuote, market: MarketInputs) -> bool:
         return 0 <= quote.ask - quote.bid <= self._max_relative_spread * quote.mid

@@ -1,12 +1,12 @@
 """The arbitrage screen: a ticker box above a table of prices that contradict each other."""
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHeaderView, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHeaderView, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.check_arbitrage.controller import CheckArbitrageController
 from vol_surface.interface_adapters.check_arbitrage.state import COLUMNS, CheckArbitrageState
 from vol_surface.interface_adapters.view_model import ViewModel
-from vol_surface.view.style import ERROR_STYLE, show_text
+from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.text_table import TextTable
 from vol_surface.view.ticker_bar import TickerBar
 
@@ -27,12 +27,7 @@ class ArbitrageView(QWidget):
         self.bar = TickerBar(controller.check, "Check for arbitrage", starting_ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
-        self.error = QLabel()
-        self.error.setStyleSheet(ERROR_STYLE)
-        self.notice = QLabel()
-        self.notice.setStyleSheet("font-weight: 600;")
-        self.summary = QLabel()
-        self.result = QLabel()
+        self.header = ResultHeader()
         self.table = TextTable(COLUMNS, numbers={"Profit per share"})
         for name in SHORT_COLUMNS:
             self.table.horizontalHeader().setSectionResizeMode(
@@ -41,9 +36,7 @@ class ArbitrageView(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.bar)
-        for label in (self.error, self.notice, self.summary, self.result):
-            label.setWordWrap(True)
-            layout.addWidget(label)
+        layout.addWidget(self.header)
         layout.addWidget(self.table, 1)
 
         self._state_changed.connect(self._show)
@@ -54,8 +47,5 @@ class ArbitrageView(QWidget):
         self._show(CheckArbitrageState(error="Something went wrong while checking. Try again."))
 
     def _show(self, state: CheckArbitrageState) -> None:
-        show_text(self.error, state.error)
-        show_text(self.notice, state.notice)
-        show_text(self.summary, state.summary)
-        show_text(self.result, state.result)
+        self.header.show_result(state.error, state.notice, state.facts, state.detail)
         self.table.show_rows(state.rows)

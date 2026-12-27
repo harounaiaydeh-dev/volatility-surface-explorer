@@ -5,8 +5,9 @@ import math
 from vol_surface.interface_adapters.chain_text import (
     LOAD_MESSAGES,
     MARKET_CLOSED_HINT,
+    Fact,
     describe_age,
-    describe_market,
+    market_facts,
 )
 from vol_surface.interface_adapters.check_arbitrage.state import CheckArbitrageState
 from vol_surface.interface_adapters.view_model import ViewModel
@@ -54,18 +55,31 @@ def _calendar_row(finding: CalendarOutputData) -> tuple[str, ...]:
     )
 
 
-def _result(output_data: CheckArbitrageOutputData) -> str:
+def _facts(output_data: CheckArbitrageOutputData) -> tuple[Fact, ...]:
+    facts = (
+        *market_facts(
+            output_data.ticker,
+            output_data.spot,
+            output_data.rate,
+            output_data.dividend_yield,
+        ),
+        Fact("Quotes checked", f"{output_data.quotes_checked:,}"),
+    )
+    if not output_data.quotes_checked:  # "0 problems" would sound like good news
+        return facts
+    found = len(output_data.trades) + len(output_data.calendar or ())
+    return (*facts, Fact("Problems found", f"{found:,}"))
+
+
+def _detail(output_data: CheckArbitrageOutputData) -> str:
     if not output_data.quotes_checked:
         return f"No quotes passed the filters, so there was nothing to check. {MARKET_CLOSED_HINT}"
-    found = len(output_data.trades) + len(output_data.calendar or ())
-    quotes = f"{output_data.quotes_checked:,} quotes"
-    if found:
-        text = f"Found {found:,} problem{'' if found == 1 else 's'} in {quotes}."
-    else:
-        text = f"No arbitrage found in {quotes}."
+    parts = []
+    if not output_data.trades and not output_data.calendar:
+        parts.append("No arbitrage found.")
     if output_data.calendar is None:
-        text += " There were too few to build a surface, so expiries were not compared."
-    return text
+        parts.append("There were too few quotes for a surface, so expiries were not compared.")
+    return " ".join(parts)
 
 
 class CheckArbitragePresenter(CheckArbitrageOutputBoundary):
@@ -75,14 +89,9 @@ class CheckArbitragePresenter(CheckArbitrageOutputBoundary):
     def present_success(self, output_data: CheckArbitrageOutputData) -> None:
         self._view_model.update(
             CheckArbitrageState(
-                summary=describe_market(
-                    output_data.ticker,
-                    output_data.spot,
-                    output_data.rate,
-                    output_data.dividend_yield,
-                ),
+                facts=_facts(output_data),
                 notice=describe_age(output_data.age, output_data.is_offline_copy),
-                result=_result(output_data),
+                detail=_detail(output_data),
                 rows=(
                     *(_trade_row(trade) for trade in output_data.trades),
                     *(_calendar_row(finding) for finding in output_data.calendar or ()),

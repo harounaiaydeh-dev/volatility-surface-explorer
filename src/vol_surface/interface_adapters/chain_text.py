@@ -1,9 +1,19 @@
 """Wording shared by the screens that load an options chain."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import timedelta
 
 from vol_surface.use_cases.filtered_chain import LoadProblem
+
+
+@dataclass(frozen=True, slots=True)
+class Fact:
+    """A figure to show with its name."""
+
+    name: str
+    value: str
+
 
 LOAD_MESSAGES = {
     LoadProblem.NO_TICKER: "Enter a ticker, such as AAPL.",
@@ -38,12 +48,20 @@ def describe_age(age: timedelta, is_offline_copy: bool) -> str:
     return f"Showing data saved {text}." if text else ""
 
 
-def describe_market(ticker: str, spot: float, rate: float, dividend_yield: float) -> str:
+def market_facts(ticker: str, spot: float, rate: float, dividend_yield: float) -> tuple[Fact, ...]:
     return (
-        f"{ticker} at {spot:,.2f}. Assumes a {rate:.2%} interest rate "
-        f"and a {dividend_yield:.2%} dividend yield."
+        Fact("Ticker", ticker),
+        Fact("Spot price", f"{spot:,.2f}"),
+        Fact("Assumed rate", f"{rate:.2%}"),
+        Fact("Dividend yield", f"{dividend_yield:.2%}"),
     )
 
 
-def count_by_reason(counts: Mapping[str, int]) -> str:
-    return "; ".join(f"{count:,} {reason}" for reason, count in counts.items())
+def usage_fact(name: str, used: int, left_out: Mapping[str, int]) -> Fact:
+    return Fact(name, f"{used:,} of {used + sum(left_out.values()):,}")
+
+
+def describe_left_out(counts: Mapping[str, int]) -> str:
+    if not counts:
+        return ""
+    return f"Left out: {', '.join(f'{count:,} {reason}' for reason, count in counts.items())}."

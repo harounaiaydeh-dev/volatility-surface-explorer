@@ -50,20 +50,20 @@ def load(view: ChainView, ticker: str) -> None:
 def test_shows_the_chain_and_what_was_removed(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
-    assert view.summary.text().startswith("DEMO at 100.00")
-    assert f"Kept {view.table.rowCount()} of 294 quotes" in view.removed.text()
-    assert "bounds" in view.removed.text()
+    assert view.header.facts["Spot price"] == "100.00"
+    assert view.header.facts["Quotes kept"] == f"{view.table.rowCount()} of 294"
+    assert "bounds" in view.header.detail.text()
     assert view.table.rowCount() > 100
-    assert not view.error.isVisible()
+    assert not view.header.error.isVisible()
 
 
 def test_errors_replace_the_previous_chain(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
     load(view, "nope")
-    assert "NOPE" in view.error.text()
+    assert "NOPE" in view.header.error.text()
     assert view.table.rowCount() == 0
-    assert not view.summary.isVisible()
+    assert not view.header.facts
 
 
 class BlockingGateway(OptionsChainGateway):
@@ -99,4 +99,4 @@ class BuggyGateway(OptionsChainGateway):
 def test_unexpected_errors_are_shown_and_loading_ends(open_view: Open) -> None:
     view = open_view(BuggyGateway())
     load(view, "demo")
-    assert "went wrong" in view.error.text()
+    assert "went wrong" in view.header.error.text()
