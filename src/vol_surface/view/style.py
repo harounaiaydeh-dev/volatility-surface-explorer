@@ -125,6 +125,15 @@ QHeaderView::section {{
     border-bottom: 1px solid {BORDER};
     padding: 10px 15px;
 }}
+QHeaderView::section:hover {{ color: {TEXT}; }}
+QHeaderView::up-arrow, QHeaderView::down-arrow {{
+    subcontrol-origin: border;
+    subcontrol-position: top center;
+    width: 11px;
+    height: 11px;
+}}
+QHeaderView::up-arrow {{ image: url("{(ICONS / "sort-up.svg").as_posix()}"); }}
+QHeaderView::down-arrow {{ image: url("{(ICONS / "sort-down.svg").as_posix()}"); }}
 QTableWidget::item {{ padding: 0 12px; border-bottom: 1px solid {FIELD}; }}
 
 QScrollBar:vertical {{ background: transparent; width: 12px; }}

@@ -11,7 +11,7 @@ from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.text_table import TextTable
 from vol_surface.view.ticker_bar import TickerBar
 
-SHORT_COLUMNS = ("Expiry", "Profit per share")  # the others hold sentences and need the room
+FITTED_COLUMNS = ("Expiry", "Details", "Profit per share")  # the other one gets what is left
 
 
 class ArbitrageView(QWidget):
@@ -31,7 +31,7 @@ class ArbitrageView(QWidget):
         self.header = ResultHeader("Enter a ticker to check its prices for arbitrage.")
         self.bar.started.connect(self.header.hide_hint)
         self.table = TextTable(COLUMNS, numbers={"Profit per share"})
-        for name in SHORT_COLUMNS:
+        for name in FITTED_COLUMNS:
             self.table.horizontalHeader().setSectionResizeMode(
                 COLUMNS.index(name), QHeaderView.ResizeMode.ResizeToContents
             )
