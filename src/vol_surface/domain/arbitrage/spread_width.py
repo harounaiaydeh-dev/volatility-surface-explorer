@@ -19,6 +19,10 @@ class SpreadWidthCheck(ArbitrageCheck):
     long as rates are not negative.
     """
 
+    @property
+    def problem(self) -> str:
+        return "price gap is wider than the gap between the strikes"
+
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
         violations: list[ArbitrageViolation] = []
         for option_type, group in by_expiry_and_type(quotes):

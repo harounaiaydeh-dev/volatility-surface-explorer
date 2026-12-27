@@ -23,6 +23,11 @@ class ArbitrageViolation:
 
 
 class ArbitrageCheck(ABC):
+    @property
+    @abstractmethod
+    def problem(self) -> str:
+        """What is wrong with the quotes it finds, in words a user would understand."""
+
     @abstractmethod
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
         """Find every violation, in order of expiry. The quotes may be in any order."""

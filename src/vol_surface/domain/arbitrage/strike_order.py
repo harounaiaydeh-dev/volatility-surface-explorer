@@ -18,6 +18,10 @@ class StrikeOrderCheck(ArbitrageCheck):
     option that beats it.
     """
 
+    @property
+    def problem(self) -> str:
+        return "costs more than an option that always pays at least as much"
+
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
         violations: list[ArbitrageViolation] = []
         for option_type, group in by_expiry_and_type(quotes):

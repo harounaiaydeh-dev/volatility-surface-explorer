@@ -25,6 +25,10 @@ class ButterflyCheck(ArbitrageCheck):
     Each option is reported once, against the cheapest blend.
     """
 
+    @property
+    def problem(self) -> str:
+        return "costs more than a blend of the strikes on either side"
+
     def find(self, quotes: Sequence[OptionQuote]) -> list[ArbitrageViolation]:
         violations: list[ArbitrageViolation] = []
         for option_type, group in by_expiry_and_type(quotes):
