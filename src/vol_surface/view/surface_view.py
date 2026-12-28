@@ -39,7 +39,7 @@ class SurfaceView(QWidget):
         self.smile = SmilePlot()
 
         self.charts = QSplitter(Qt.Orientation.Horizontal)
-        hint = QLabel("Drag to rotate, scroll to zoom.")
+        hint = QLabel("Drag to rotate, scroll to zoom, double-click to reset.")
         hint.setStyleSheet(MUTED_STYLE)
         surface_card = Card("Surface")
         surface_card.body.addWidget(self.surface, 1)

@@ -6,14 +6,14 @@ from datetime import date
 
 import numpy as np
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from vol_surface.app.main import build_surface_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway, demo_volatility
 from vol_surface.view.shared_ticker import SharedTicker
-from vol_surface.view.surface_plot import nice_ticks, triangles
+from vol_surface.view.surface_plot import fit_camera, nice_ticks, triangles
 from vol_surface.view.surface_view import SurfaceView
 
 
@@ -92,3 +92,37 @@ def test_triangles_leave_a_hole_around_missing_values() -> None:
     faces = triangles(grid)
     assert len(faces) == 6
     assert 0 not in faces
+
+
+def test_fitted_camera_sees_every_point_and_wastes_no_space() -> None:
+    points = np.random.default_rng(1).uniform([-3, -1, -2], [9, 4, 2], (200, 3))
+    reach_x, reach_y = 0.4, 0.3
+    centre, distance = fit_camera(points, reach_x, reach_y)
+    seen = points - centre
+    ahead = distance - seen[:, 2]
+    across = seen[:, 0] / (ahead * reach_x)
+    up = seen[:, 1] / (ahead * reach_y)
+    assert np.all(ahead > 0)
+    assert max(np.abs(across).max(), np.abs(up).max()) == pytest.approx(1)
+    assert across.max() == pytest.approx(-across.min())  # as much room left as right
+
+
+def camera(view: SurfaceView) -> tuple[float, float]:
+    return view.surface.opts["distance"], view.surface.opts["azimuth"]
+
+
+def test_double_click_undoes_rotating_and_zooming(view: SurfaceView) -> None:
+    build(view, "demo")
+    plot = view.surface
+    before = camera(view)
+    centre = plot.rect().center()
+    QTest.mousePress(plot, Qt.MouseButton.LeftButton, pos=centre)
+    QTest.mouseMove(plot, centre + QPoint(40, 0))
+    QTest.mouseRelease(plot, Qt.MouseButton.LeftButton)
+    view.resize(view.width() + 100, view.height())  # must not take the camera back
+    QTest.qWait(10)
+    assert camera(view)[1] != before[1]
+    view.resize(view.width() - 100, view.height())
+    QTest.qWait(10)
+    QTest.mouseDClick(plot, Qt.MouseButton.LeftButton, pos=centre)
+    assert camera(view) == pytest.approx(before)

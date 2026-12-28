@@ -8,13 +8,15 @@ import pyqtgraph as pg
 import pyqtgraph.opengl as gl
 from numpy.typing import NDArray
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QMouseEvent, QResizeEvent, QWheelEvent
 
 from vol_surface.interface_adapters.build_surface.state import SurfaceState
 from vol_surface.view.style import BORDER, CARD, MUTED, SURFACE_RAMP
 
 Array = NDArray[np.float64]
 
+_FIELD_OF_VIEW = 40  # degrees, across the width
+_LABEL_ROOM = (30, 12)  # pixels at each side, and at the top and bottom, for half a label
 _LINE_EVERY = 5  # grid steps between the lines drawn on the surface
 _LINE_LIFT = np.array([0, 0, 0.03])  # keeps those lines from sinking into it
 
@@ -45,25 +47,85 @@ class _Box:
 
     low: Array
     high: Array
-    size = np.array([12.0, 12.0, 7.0])
+    size = np.array([12.0, 12.0, 8.5])
 
     def place(self, points: Array) -> Array:
         return np.asarray((points - self.low) / (self.high - self.low) * self.size - self.size / 2)
 
 
+def fit_camera(points: Array, reach_x: float, reach_y: float) -> tuple[Array, float]:
+    """Where to point a camera, and how far back to put it, so that every point just fits.
+
+    `points` are seen from the camera: x to the right, y up and z towards it. It sees
+    `reach_x` sideways and `reach_y` up for each unit of distance ahead of it.
+
+    A point fits if it is no further out than the reach at its distance. That is a
+    straight-line limit on each side, so the tightest left and right limits together
+    give both the distance and the centre. The same goes for the top and bottom.
+    """
+    centre, distances = np.zeros(3), []
+    for axis, reach in enumerate((reach_x, reach_y)):
+        far_side = np.max(points[:, axis] + reach * points[:, 2])
+        near_side = np.max(-points[:, axis] + reach * points[:, 2])
+        centre[axis] = (far_side - near_side) / 2
+        distances.append((far_side + near_side) / (2 * reach))
+    return centre, float(max(distances))
+
+
 class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
+    """Drag to rotate, scroll to zoom and double-click to go back to the first view."""
+
     def __init__(self) -> None:
         super().__init__()
+        self._extent = np.zeros((0, 3))  # the points that the first view has to show
+        self._moved = False  # by the user, who then keeps control of the camera
         self._font = QFont(self.font())
         self._font.setPointSize(9)
         self.setBackgroundColor(CARD)
-        self.setCameraPosition(distance=21, elevation=22, azimuth=-55)
+        self.opts["fov"] = _FIELD_OF_VIEW
+        self.reset_view()
+
+    def reset_view(self) -> None:
+        self._moved = False
+        self.setCameraPosition(elevation=22, azimuth=-55)
+        self._fit()
+
+    def _fit(self) -> None:
+        if not len(self._extent) or not self.width() or not self.height():
+            return
+        self.setCameraPosition(pos=pg.Vector(0, 0, 0), distance=0)
+        matrix = np.array(self.viewMatrix().copyDataTo()).reshape(4, 4)[:3, :3]
+        reach = math.tan(math.radians(_FIELD_OF_VIEW) / 2)
+        centre, distance = fit_camera(
+            self._extent @ matrix.T,
+            reach * max(1 - 2 * _LABEL_ROOM[0] / self.width(), 0.2),
+            reach * max(self.height() - 2 * _LABEL_ROOM[1], 50) / self.width(),
+        )
+        self.setCameraPosition(pos=pg.Vector(*(matrix.T @ centre)), distance=distance)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if not self._moved:
+            self._fit()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        super().mouseMoveEvent(event)
+        if event.buttons() != Qt.MouseButton.NoButton:
+            self._moved = True
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        super().wheelEvent(event)
+        self._moved = True
+
+    def mouseDoubleClickEvent(self, _: QMouseEvent) -> None:
+        self.reset_view()
 
     def clear_surface(self) -> None:
         self.clear()
+        self._extent = np.zeros((0, 3))
 
     def show_surface(self, surface: SurfaceState) -> None:
-        self.clear()
+        self.clear_surface()
         x = np.array(surface.log_moneyness)
         y = np.array(surface.years)
         z = np.array(surface.volatilities, dtype=np.float64)  # None becomes NaN
@@ -77,6 +139,8 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             high=np.array([x[-1], y[-1], step * math.ceil(top / step)]),
         )
         self._add_axes(box)
+        if not self._moved:
+            self._fit()
 
         grid_x, grid_y = np.meshgrid(x, y)
         points = box.place(np.stack([grid_x, grid_y, z], axis=-1))
@@ -116,7 +180,9 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         self._add_text(box, (x0, y0, z1), (0, 0, 0.8), "Implied volatility")
 
     def _add_grid_line(self, box: _Box, corners: list[tuple[float, float, float]]) -> None:
-        self._add_line(box.place(np.array(corners)), BORDER)
+        line = box.place(np.array(corners))
+        self._extent = np.vstack([self._extent, line])
+        self._add_line(line, BORDER)
 
     def _add_line(self, points: Array, color: str, opacity: float = 1.0) -> None:
         red, green, blue, _ = pg.mkColor(color).getRgbF()
@@ -137,6 +203,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         text: str,
     ) -> None:
         position = box.place(np.array(anchor)) + offset
+        self._extent = np.vstack([self._extent, position])
         self.addItem(
             gl.GLTextItem(
                 pos=position,
