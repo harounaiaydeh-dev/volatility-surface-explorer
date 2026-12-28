@@ -76,8 +76,21 @@ class SurfaceView(QWidget):
             self.surface.clear_surface()
         else:
             self.surface.show_surface(state.surface)
+        self._list_expiries([smile.label for smile in state.smiles])
+
+    def _list_expiries(self, labels: list[str]) -> None:
+        """Keep the chosen expiry if it is still there. Otherwise choose the one with most data."""
+        chosen = self.expiry.currentText()
+        self.expiry.blockSignals(True)  # show one smile at the end, not one per change
         self.expiry.clear()
-        self.expiry.addItems([smile.label for smile in state.smiles])
+        self.expiry.addItems(labels)
+        if chosen in labels:
+            self.expiry.setCurrentText(chosen)
+        elif labels:
+            sizes = [len(smile.strikes) for smile in self._state.smiles]
+            self.expiry.setCurrentIndex(sizes.index(max(sizes)))
+        self.expiry.blockSignals(False)
+        self._show_smile(self.expiry.currentIndex())
 
     def _show_smile(self, index: int) -> None:
         if index < 0:  # the list of expiries was emptied

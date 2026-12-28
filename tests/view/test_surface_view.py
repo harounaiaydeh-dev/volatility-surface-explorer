@@ -6,7 +6,7 @@ from datetime import date
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -56,6 +56,9 @@ def test_selecting_an_expiry_shows_its_smile(view: SurfaceView) -> None:
     build(view, "demo")
     assert view.charts.isVisible()
     assert view.expiry.count() >= 5
+    sizes = [len(smile.strikes) for smile in view._state.smiles]
+    assert sizes[view.expiry.currentIndex()] == max(sizes)
+    view.expiry.setCurrentIndex(0)
     first = view.smile.curve.getData()
     view.expiry.setCurrentIndex(3)
     strikes, volatilities = view.smile.curve.getData()
@@ -156,4 +159,29 @@ def test_hovering_shows_the_volatility_there(view: SurfaceView) -> None:
 
     QTest.mouseMove(plot, QPoint(1, 1))
     QTest.qWait(10)
+    assert not plot.readout.isVisible()
+
+
+def test_reloading_keeps_the_chosen_expiry(view: SurfaceView) -> None:
+    build(view, "demo")
+    view.expiry.setCurrentIndex(1)
+    chosen = view.expiry.currentText()
+    build(view, "demo")
+    assert view.expiry.currentText() == chosen
+    assert len(view.smile.curve.getData()[0]) == len(view._state.smiles[1].strikes)
+
+
+def test_hovering_reads_the_nearest_strike(view: SurfaceView) -> None:
+    build(view, "demo")
+    QTest.qWait(100)  # until the chart is drawn, its scales are still the old ones
+    plot = view.smile
+    strikes, volatilities = plot.curve.getData()
+    above = QPointF(strikes[1] + 0.1, volatilities.max())  # close in strike, not in height
+    QTest.mouseMove(plot.viewport(), plot.getPlotItem().vb.mapViewToScene(above).toPoint())
+    QTest.qWait(10)
+    assert plot.readout.isVisible()
+    assert f"Strike {strikes[1]:,.2f}" in plot.readout.text()
+    assert f"{volatilities[1]:.2f}%" in plot.readout.text()
+
+    view.expiry.setCurrentIndex(0)
     assert not plot.readout.isVisible()
