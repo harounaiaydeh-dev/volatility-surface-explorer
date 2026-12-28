@@ -24,6 +24,7 @@ class SurfaceOutputData:
     log_moneyness: tuple[float, ...]
     times_to_expiry: tuple[float, ...]
     volatilities: tuple[tuple[float | None, ...], ...]
+    forwards: tuple[float, ...]  # forward price at each time to expiry
 
 
 @dataclass(frozen=True, slots=True)

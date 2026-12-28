@@ -146,6 +146,12 @@ QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
 QSplitter::handle {{ background: transparent; }}
+QLabel#readout {{
+    background: {FIELD};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 8px 10px;
+}}
 QToolTip {{ background: {FIELD}; color: {TEXT}; border: 1px solid {BORDER}; padding: 6px; }}
 """
 

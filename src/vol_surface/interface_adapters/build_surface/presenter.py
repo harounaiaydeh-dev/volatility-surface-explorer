@@ -1,5 +1,7 @@
 """Formats volatility surfaces for the surface screen."""
 
+import math
+
 from vol_surface.interface_adapters.build_surface.state import (
     BuildSurfaceState,
     SmileState,
@@ -50,6 +52,10 @@ class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
                     volatilities=tuple(
                         tuple(None if value is None else value * 100 for value in row)
                         for row in surface.volatilities
+                    ),
+                    strikes=tuple(
+                        tuple(forward * math.exp(value) for value in surface.log_moneyness)
+                        for forward in surface.forwards
                     ),
                 ),
                 smiles=tuple(

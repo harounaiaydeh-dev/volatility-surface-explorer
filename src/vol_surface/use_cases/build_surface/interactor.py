@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable
 from datetime import datetime
 
+from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.surface import VolatilitySurface
 from vol_surface.use_cases.build_surface.input_boundary import BuildSurfaceInputBoundary
 from vol_surface.use_cases.build_surface.input_data import BuildSurfaceInputData
@@ -55,7 +56,7 @@ class BuildSurfaceInteractor(BuildSurfaceInputBoundary):
                 age=self._clock() - chain.fetched_at,
                 is_offline_copy=chain.is_offline_copy,
                 usage=usage,
-                surface=_surface_output(built.surface),
+                surface=_surface_output(built.surface, chain.market),
                 smiles=tuple(
                     SmileOutputData(
                         expiry=expiry,
@@ -68,7 +69,7 @@ class BuildSurfaceInteractor(BuildSurfaceInputBoundary):
         )
 
 
-def _surface_output(surface: VolatilitySurface) -> SurfaceOutputData:
+def _surface_output(surface: VolatilitySurface, market: MarketInputs) -> SurfaceOutputData:
     return SurfaceOutputData(
         log_moneyness=tuple(surface.log_moneyness.tolist()),
         times_to_expiry=tuple(surface.times_to_expiry.tolist()),
@@ -76,4 +77,5 @@ def _surface_output(surface: VolatilitySurface) -> SurfaceOutputData:
             tuple(None if math.isnan(value) else value for value in row)
             for row in surface.volatilities.tolist()
         ),
+        forwards=tuple(market.forward(years) for years in surface.times_to_expiry.tolist()),
     )

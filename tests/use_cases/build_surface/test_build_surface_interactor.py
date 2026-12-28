@@ -1,3 +1,4 @@
+import math
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 
@@ -100,7 +101,12 @@ def test_builds_a_surface_and_smiles() -> None:
     assert (result.ticker, result.spot, result.rate) == ("ABC", 100, 0.05)
     assert result.age == timedelta(hours=1)
     assert result.usage == QuoteUsage(used=6, left_out={})
-    assert result.surface == SurfaceOutputData((-0.1, 0.1), (0.5, 1.0), ((0.2, None), (0.3, 0.4)))
+    assert result.surface == SurfaceOutputData(
+        log_moneyness=(-0.1, 0.1),
+        times_to_expiry=(0.5, 1.0),
+        volatilities=((0.2, None), (0.3, 0.4)),
+        forwards=(100 * math.exp(0.05 * 0.5), 100 * math.exp(0.05)),
+    )
     assert [smile.expiry for smile in result.smiles] == [date(2030, 4, 12), date(2030, 7, 21)]
     assert all(smile.strikes == (90, 100, 110) for smile in result.smiles)
 

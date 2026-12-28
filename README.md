@@ -115,6 +115,7 @@ volatility-surface-explorer/
       surface_view.py
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
+      readout.py                Label that follows the mouse over a chart
       result_header.py          Key figures above a ticker's results
       ticker_bar.py             Ticker box that runs a task in the background
       text_table.py             Read-only table, shared by screens

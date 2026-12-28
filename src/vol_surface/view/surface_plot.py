@@ -7,16 +7,19 @@ import numpy as np
 import pyqtgraph as pg
 import pyqtgraph.opengl as gl
 from numpy.typing import NDArray
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QFont, QMouseEvent, QResizeEvent, QWheelEvent
 
 from vol_surface.interface_adapters.build_surface.state import SurfaceState
-from vol_surface.view.style import BORDER, CARD, MUTED, SURFACE_RAMP
+from vol_surface.view.readout import Readout
+from vol_surface.view.style import BORDER, CARD, MUTED, SURFACE_RAMP, TEXT
 
 Array = NDArray[np.float64]
 
 _FIELD_OF_VIEW = 40  # degrees, across the width
 _LABEL_ROOM = (30, 12)  # pixels at each side, and at the top and bottom, for half a label
+_HOVER_REACH = 24  # pixels between the mouse and the nearest point it can read
+_HIDDEN_BEHIND = 1.5  # units of depth, on a plot 12 units wide
 _LINE_EVERY = 5  # grid steps between the lines drawn on the surface
 _LINE_LIFT = np.array([0, 0, 0.03])  # keeps those lines from sinking into it
 
@@ -53,6 +56,20 @@ class _Box:
         return np.asarray((points - self.low) / (self.high - self.low) * self.size - self.size / 2)
 
 
+def nearest_visible(points: Array, x: float, y: float, reach: float) -> int | None:
+    """The index of the point that the mouse at (x, y) is on, if any is within `reach`.
+
+    `points` hold the position on screen and the distance from the camera. Where the
+    surface folds behind itself, points clearly further away than the front are ignored.
+    """
+    away = np.hypot(points[:, 0] - x, points[:, 1] - y)
+    near = away <= reach
+    if not near.any():
+        return None
+    front = float(np.min(points[near, 2])) + _HIDDEN_BEHIND
+    return int(np.argmin(np.where(near & (points[:, 2] <= front), away, np.inf)))
+
+
 def fit_camera(points: Array, reach_x: float, reach_y: float) -> tuple[Array, float]:
     """Where to point a camera, and how far back to put it, so that every point just fits.
 
@@ -73,12 +90,22 @@ def fit_camera(points: Array, reach_x: float, reach_y: float) -> tuple[Array, fl
 
 
 class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
-    """Drag to rotate, scroll to zoom and double-click to go back to the first view."""
+    """Hover to read, drag to rotate, scroll to zoom, double-click for the first view."""
 
     def __init__(self) -> None:
         super().__init__()
         self._extent = np.zeros((0, 3))  # the points that the first view has to show
         self._moved = False  # by the user, who then keeps control of the camera
+        self._points = np.zeros((0, 3))  # of the surface, NaN where it has a hole
+        self._surface: SurfaceState | None = None
+        self.readout = Readout(self)
+        self._marker = gl.GLScatterPlotItem(
+            pos=np.zeros((1, 3)),
+            color=pg.mkColor(TEXT).getRgbF(),
+            size=10,
+            glOptions="additive",  # drawn over the surface instead of half inside it
+        )
+        self.setMouseTracking(True)
         self._font = QFont(self.font())
         self._font.setPointSize(9)
         self.setBackgroundColor(CARD)
@@ -110,19 +137,64 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         super().mouseMoveEvent(event)
-        if event.buttons() != Qt.MouseButton.NoButton:
+        if event.buttons() == Qt.MouseButton.NoButton:
+            self._read(event.position().x(), event.position().y())
+        else:
             self._moved = True
+            self._stop_reading()
+
+    def leaveEvent(self, event: QEvent) -> None:
+        super().leaveEvent(event)
+        self._stop_reading()
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         super().wheelEvent(event)
         self._moved = True
+        self._stop_reading()
 
     def mouseDoubleClickEvent(self, _: QMouseEvent) -> None:
         self.reset_view()
 
+    def _on_screen(self, points: Array) -> Array:
+        """Each point's position on the widget in pixels, and its distance from the camera."""
+        viewport = (0, 0, self.width(), self.height())
+        matrix = self.projectionMatrix(viewport, viewport) * self.viewMatrix()
+        full = np.array(matrix.copyDataTo()).reshape(4, 4)
+        x, y, _, depth = full @ np.vstack([points.T, np.ones(len(points))])
+        return np.column_stack(
+            [(1 + x / depth) * self.width() / 2, (1 - y / depth) * self.height() / 2, depth]
+        )
+
+    def _read(self, x: float, y: float) -> None:
+        """Say what the surface is worth under the mouse."""
+        known = np.flatnonzero(np.isfinite(self._points[:, 2]))
+        if self._surface is None or not len(known):
+            return
+        screen = self._on_screen(self._points[known])
+        found = nearest_visible(screen, x, y, _HOVER_REACH)
+        if found is None:
+            self._stop_reading()
+            return
+        row, column = divmod(int(known[found]), len(self._surface.log_moneyness))
+        self._marker.setData(pos=self._points[known[found]][None] + _LINE_LIFT)
+        self._marker.setVisible(True)
+        self.readout.show_at(
+            QPoint(round(screen[found, 0]), round(screen[found, 1])),
+            f"{self._surface.volatilities[row][column]:.1f}% volatility",
+            f"Strike {self._surface.strikes[row][column]:,.2f}",
+            f"{self._surface.years[row]:.2f} years to expiry",
+        )
+
+    def _stop_reading(self) -> None:
+        self.readout.hide()
+        self._marker.setVisible(False)
+
     def clear_surface(self) -> None:
         self.clear()
+        self._stop_reading()
         self._extent = np.zeros((0, 3))
+        self._points = np.zeros((0, 3))
+        self._surface = None
 
     def show_surface(self, surface: SurfaceState) -> None:
         self.clear_surface()
@@ -144,6 +216,8 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
 
         grid_x, grid_y = np.meshgrid(x, y)
         points = box.place(np.stack([grid_x, grid_y, z], axis=-1))
+        self._points = points.reshape(-1, 3)
+        self._surface = surface
         ramp = pg.ColorMap(None, [pg.mkColor(color) for color in SURFACE_RAMP])
         height = np.nan_to_num((z.ravel() - bottom) / (top - bottom))
         self.addItem(
@@ -159,6 +233,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             known = line[np.isfinite(line[:, 2])]
             if len(known) > 1:
                 self._add_line(known + _LINE_LIFT, CARD, 0.5)
+        self.addItem(self._marker)
 
     def _add_axes(self, box: _Box) -> None:
         """Grid lines on the floor and the two back walls, with tick labels and titles."""

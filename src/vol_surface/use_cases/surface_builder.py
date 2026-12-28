@@ -81,9 +81,8 @@ class SurfaceBuilder:
 
 
 def _log_moneyness(contract: OptionContract, market: MarketInputs) -> float:
-    """ln(K / F), with forward price F = S * e^((r - q)T)."""
-    growth = (market.rate - market.dividend_yield) * contract.time_to_expiry
-    return math.log(contract.strike / market.spot) - growth
+    """ln(K / F), with F the forward price."""
+    return math.log(contract.strike / market.forward(contract.time_to_expiry))
 
 
 def _select(

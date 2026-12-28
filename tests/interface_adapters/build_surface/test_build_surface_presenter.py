@@ -1,3 +1,4 @@
+import math
 from datetime import date, timedelta
 
 import pytest
@@ -33,7 +34,7 @@ def test_formats_a_surface_in_percentages() -> None:
             age=timedelta(hours=2),
             is_offline_copy=False,
             usage=USAGE,
-            surface=SurfaceOutputData((-0.1, 0.1), (0.5, 1), ((0.25, None), (0.5, 0.75))),
+            surface=SurfaceOutputData((-0.1, 0.1), (0.5, 1), ((0.25, None), (0.5, 0.75)), (50, 60)),
             smiles=(SmileOutputData(date(2030, 1, 18), (45, 55), (0.25, 0.5)),),
         )
     )
@@ -44,6 +45,8 @@ def test_formats_a_surface_in_percentages() -> None:
     assert state.detail == "Left out: 2 too odd, 1 too old."
     assert state.surface is not None
     assert state.surface.volatilities == ((25, None), (50, 75))
+    # Log-moneyness is ln(K / F), so the strike is F * e^m.
+    assert state.surface.strikes[1] == pytest.approx((60 * math.exp(-0.1), 60 * math.exp(0.1)))
     assert (state.smiles[0].label, state.smiles[0].volatilities) == ("2030-01-18", (25, 50))
 
 

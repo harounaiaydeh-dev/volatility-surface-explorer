@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication
 from vol_surface.app.main import build_surface_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway, demo_volatility
 from vol_surface.view.shared_ticker import SharedTicker
-from vol_surface.view.surface_plot import fit_camera, nice_ticks, triangles
+from vol_surface.view.surface_plot import fit_camera, nearest_visible, nice_ticks, triangles
 from vol_surface.view.surface_view import SurfaceView
 
 
@@ -126,3 +126,34 @@ def test_double_click_undoes_rotating_and_zooming(view: SurfaceView) -> None:
     QTest.qWait(10)
     QTest.mouseDClick(plot, Qt.MouseButton.LeftButton, pos=centre)
     assert camera(view) == pytest.approx(before)
+
+
+def test_hovering_reads_the_point_in_front() -> None:
+    front, behind, elsewhere = [100, 100, 20], [101, 100, 30], [300, 300, 5]
+    points = np.array([behind, front, elsewhere], dtype=float)
+    assert nearest_visible(points, 101, 100, reach=24) == 1
+    assert nearest_visible(points, 290, 300, reach=24) == 2
+    assert nearest_visible(points, 200, 200, reach=24) is None
+
+
+def test_hovering_shows_the_volatility_there(view: SurfaceView) -> None:
+    build(view, "demo")
+    plot, surface = view.surface, view._state.surface
+    assert surface is not None
+    row, column = 30, 45
+    volatility = surface.volatilities[row][column]
+    assert volatility is not None
+    index = row * len(surface.log_moneyness) + column
+    x, y, _ = plot._on_screen(plot._points[index : index + 1])[0]
+
+    QTest.mouseMove(plot, QPoint(round(x), round(y)))
+    QTest.qWait(10)
+    assert plot.readout.isVisible()
+    text = plot.readout.text()
+    shown = float(text.split("%")[0].removeprefix("<b>"))
+    assert shown == pytest.approx(volatility, abs=0.3)  # the mouse is on whole pixels
+    assert "Strike" in text
+
+    QTest.mouseMove(plot, QPoint(1, 1))
+    QTest.qWait(10)
+    assert not plot.readout.isVisible()

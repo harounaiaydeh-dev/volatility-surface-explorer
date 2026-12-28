@@ -36,3 +36,9 @@ def test_market_rejects_non_finite_rates(bad: float) -> None:
 
 def test_market_accepts_negative_rates() -> None:
     assert MarketInputs(spot=100.0, rate=-0.01).rate == -0.01
+
+
+def test_forward_price_grows_at_the_rate_less_the_yield() -> None:
+    market = MarketInputs(spot=100, rate=0.05, dividend_yield=0.02)
+    assert market.forward(0) == 100
+    assert market.forward(2) == pytest.approx(100 * math.exp(0.06))

@@ -12,6 +12,7 @@ class SurfaceState:
     log_moneyness: tuple[float, ...]
     years: tuple[float, ...]
     volatilities: tuple[tuple[float | None, ...], ...]  # percentages
+    strikes: tuple[tuple[float, ...], ...]  # for labels, laid out like `volatilities`
 
 
 @dataclass(frozen=True, slots=True)
