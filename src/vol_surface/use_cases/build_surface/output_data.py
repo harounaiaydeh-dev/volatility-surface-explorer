@@ -10,6 +10,8 @@ class SmileOutputData:
     """The solved volatilities for one expiry, in order of strike."""
 
     expiry: date
+    time_to_expiry: float
+    forward: float
     strikes: tuple[float, ...]
     volatilities: tuple[float, ...]
 

@@ -35,7 +35,7 @@ def test_formats_a_surface_in_percentages() -> None:
             is_offline_copy=False,
             usage=USAGE,
             surface=SurfaceOutputData((-0.1, 0.1), (0.5, 1), ((0.25, None), (0.5, 0.75)), (50, 60)),
-            smiles=(SmileOutputData(date(2030, 1, 18), (45, 55), (0.25, 0.5)),),
+            smiles=(SmileOutputData(date(2030, 1, 18), 0.5, 50, (45, 55), (0.25, 0.5)),),
         )
     )
     state = view_model.state
@@ -47,7 +47,9 @@ def test_formats_a_surface_in_percentages() -> None:
     assert state.surface.volatilities == ((25, None), (50, 75))
     # Log-moneyness is ln(K / F), so the strike is F * e^m.
     assert state.surface.strikes[1] == pytest.approx((60 * math.exp(-0.1), 60 * math.exp(0.1)))
-    assert (state.smiles[0].label, state.smiles[0].volatilities) == ("2030-01-18", (25, 50))
+    smile = state.smiles[0]
+    assert (smile.label, smile.years, smile.volatilities) == ("2030-01-18", 0.5, (25, 50))
+    assert smile.log_moneyness == pytest.approx((math.log(0.9), math.log(1.1)))
 
 
 def test_too_little_data_still_says_what_was_left_out() -> None:

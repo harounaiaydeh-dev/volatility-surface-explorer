@@ -109,6 +109,8 @@ def test_builds_a_surface_and_smiles() -> None:
     )
     assert [smile.expiry for smile in result.smiles] == [date(2030, 4, 12), date(2030, 7, 21)]
     assert all(smile.strikes == (90, 100, 110) for smile in result.smiles)
+    assert result.smiles[0].time_to_expiry == 100 / 365
+    assert result.smiles[0].forward == 100 * math.exp(0.05 * 100 / 365)
 
     point = interpolator.points[1]  # strike 100 on the first expiry
     assert abs(point.log_moneyness + 0.05 * 100 / 365) < 1e-12

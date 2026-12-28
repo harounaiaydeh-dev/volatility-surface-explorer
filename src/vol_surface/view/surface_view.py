@@ -10,7 +10,7 @@ from vol_surface.view.card import Card
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.smile_plot import SmilePlot
-from vol_surface.view.style import MUTED_STYLE
+from vol_surface.view.style import MUTED_STYLE, SMILE
 from vol_surface.view.surface_plot import SurfacePlot
 from vol_surface.view.ticker_bar import TickerBar
 
@@ -39,7 +39,11 @@ class SurfaceView(QWidget):
         self.smile = SmilePlot()
 
         self.charts = QSplitter(Qt.Orientation.Horizontal)
-        hint = QLabel("Drag to rotate, scroll to zoom, double-click to reset.")
+        hint = QLabel(
+            "Drag to rotate, scroll to zoom, double-click to reset. "
+            f'<span style="color: {SMILE}">Orange line</span>: the chosen expiry.'
+        )
+        hint.setWordWrap(True)
         hint.setStyleSheet(MUTED_STYLE)
         surface_card = Card("Surface")
         surface_card.body.addWidget(self.surface, 1)
@@ -96,4 +100,6 @@ class SurfaceView(QWidget):
         if index < 0:  # the list of expiries was emptied
             self.smile.clear_smile()
         else:
-            self.smile.show_smile(self._state.smiles[index], self._state.spot)
+            smile = self._state.smiles[index]
+            self.smile.show_smile(smile, self._state.spot)
+            self.surface.show_smile(smile)

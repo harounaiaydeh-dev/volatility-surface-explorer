@@ -61,6 +61,10 @@ class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
                 smiles=tuple(
                     SmileState(
                         label=smile.expiry.isoformat(),
+                        years=smile.time_to_expiry,
+                        log_moneyness=tuple(
+                            math.log(strike / smile.forward) for strike in smile.strikes
+                        ),
                         strikes=smile.strikes,
                         volatilities=tuple(value * 100 for value in smile.volatilities),
                     )

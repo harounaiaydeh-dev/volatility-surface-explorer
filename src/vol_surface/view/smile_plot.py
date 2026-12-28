@@ -7,7 +7,7 @@ from PySide6.QtGui import QMouseEvent
 
 from vol_surface.interface_adapters.build_surface.state import SmileState
 from vol_surface.view.readout import Readout
-from vol_surface.view.style import ACCENT, BORDER, CARD, MUTED, TEXT
+from vol_surface.view.style import BORDER, CARD, MUTED, SMILE, TEXT
 
 
 class SmilePlot(pg.PlotWidget):  # type: ignore[misc]
@@ -28,10 +28,10 @@ class SmilePlot(pg.PlotWidget):  # type: ignore[misc]
             plot.getAxis(name).setStyle(maxTickLevel=0)  # grid lines only where there is a label
 
         self.curve = pg.PlotDataItem(
-            pen=pg.mkPen(ACCENT, width=2),
+            pen=pg.mkPen(SMILE, width=2),
             symbol="o",
             symbolSize=8,
-            symbolBrush=ACCENT,
+            symbolBrush=SMILE,
             symbolPen=pg.mkPen(CARD, width=1),
             antialias=True,
         )

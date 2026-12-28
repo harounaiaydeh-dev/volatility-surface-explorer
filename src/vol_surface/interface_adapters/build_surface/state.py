@@ -18,6 +18,8 @@ class SurfaceState:
 @dataclass(frozen=True, slots=True)
 class SmileState:
     label: str
+    years: float
+    log_moneyness: tuple[float, ...]  # places the strikes on the surface
     strikes: tuple[float, ...]
     volatilities: tuple[float, ...]  # percentages
 

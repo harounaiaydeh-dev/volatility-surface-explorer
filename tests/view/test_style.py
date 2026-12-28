@@ -37,3 +37,7 @@ def test_surface_gets_lighter_with_volatility() -> None:
 
 def test_selected_segment_is_readable() -> None:
     assert contrast(style.ACCENT, style.BORDER) >= 4.5
+
+
+def test_smile_stands_out_from_the_card() -> None:
+    assert contrast(style.SMILE, style.CARD) >= 3

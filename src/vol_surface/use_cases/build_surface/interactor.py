@@ -1,8 +1,8 @@
 """Builds a volatility surface from a ticker's options chain."""
 
 import math
-from collections.abc import Callable
-from datetime import datetime
+from collections.abc import Callable, Sequence
+from datetime import date, datetime
 
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.surface import VolatilitySurface
@@ -16,6 +16,7 @@ from vol_surface.use_cases.build_surface.output_data import (
     SurfaceOutputData,
 )
 from vol_surface.use_cases.filtered_chain import ChainLoadError, FilteredChainLoader
+from vol_surface.use_cases.solve_implied_vol.output_data import SolvedQuote
 from vol_surface.use_cases.surface_builder import SurfaceBuilder
 
 
@@ -58,15 +59,24 @@ class BuildSurfaceInteractor(BuildSurfaceInputBoundary):
                 usage=usage,
                 surface=_surface_output(built.surface, chain.market),
                 smiles=tuple(
-                    SmileOutputData(
-                        expiry=expiry,
-                        strikes=tuple(solved.quote.contract.strike for solved in smile),
-                        volatilities=tuple(solved.volatility for solved in smile),
-                    )
+                    _smile_output(expiry, smile, chain.market)
                     for expiry, smile in built.smiles.items()
                 ),
             )
         )
+
+
+def _smile_output(
+    expiry: date, smile: Sequence[SolvedQuote], market: MarketInputs
+) -> SmileOutputData:
+    years = smile[0].quote.contract.time_to_expiry
+    return SmileOutputData(
+        expiry=expiry,
+        time_to_expiry=years,
+        forward=market.forward(years),
+        strikes=tuple(solved.quote.contract.strike for solved in smile),
+        volatilities=tuple(solved.volatility for solved in smile),
+    )
 
 
 def _surface_output(surface: VolatilitySurface, market: MarketInputs) -> SurfaceOutputData:

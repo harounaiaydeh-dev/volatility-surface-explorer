@@ -185,3 +185,29 @@ def test_hovering_reads_the_nearest_strike(view: SurfaceView) -> None:
 
     view.expiry.setCurrentIndex(0)
     assert not plot.readout.isVisible()
+
+
+def test_chosen_smile_lies_on_the_surface(view: SurfaceView) -> None:
+    build(view, "demo")
+    plot, surface = view.surface, view._state.surface
+    assert surface is not None
+    columns = len(surface.log_moneyness)
+    for index in (2, 4):
+        view.expiry.setCurrentIndex(index)
+        assert plot.smile_line.visible()
+        line = plot.smile_line.pos
+        assert len(line) == len(view._state.smiles[index].strikes)
+
+        # The surface's height along the line, from the grid rows just before and after it.
+        grid = plot._points.reshape(-1, columns, 3)
+        after = int(np.searchsorted(grid[:, 0, 1], line[0, 1]))
+        (near, far), y = grid[after - 1 : after + 1], line[0, 1]
+        weight = (y - near[0, 1]) / (far[0, 1] - near[0, 1])
+        heights = (1 - weight) * near[:, 2] + weight * far[:, 2]
+        gaps = line[:, 2] - np.interp(line[:, 0], near[:, 0], heights)
+        gaps = gaps[np.isfinite(gaps)]  # the surface can stop just short of the last strikes
+        assert len(gaps) >= 4
+        assert gaps == pytest.approx(0.06, abs=0.02)  # lifted slightly, so that it shows
+
+    build(view, "nope")
+    assert not plot.smile_line.visible()

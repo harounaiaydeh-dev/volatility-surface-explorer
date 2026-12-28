@@ -19,6 +19,7 @@ ACCENT = "#45c3aa"
 ACCENT_HOVER = "#62d3bc"
 ON_ACCENT = "#08211c"  # text on top of the accent colour
 ERROR = "#f0787a"
+SMILE = "#f5b352"  # the chosen expiry, on both charts
 
 # Low to high volatility. One hue, so that height alone decides the colour.
 SURFACE_RAMP = ("#177564", "#1d8d79", "#27a68f", "#45c3aa", "#84dac7", "#c2efe4")

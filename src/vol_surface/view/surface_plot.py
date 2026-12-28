@@ -10,9 +10,9 @@ from numpy.typing import NDArray
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QFont, QMouseEvent, QResizeEvent, QWheelEvent
 
-from vol_surface.interface_adapters.build_surface.state import SurfaceState
+from vol_surface.interface_adapters.build_surface.state import SmileState, SurfaceState
 from vol_surface.view.readout import Readout
-from vol_surface.view.style import BORDER, CARD, MUTED, SURFACE_RAMP, TEXT
+from vol_surface.view.style import BORDER, CARD, MUTED, SMILE, SURFACE_RAMP, TEXT
 
 Array = NDArray[np.float64]
 
@@ -98,6 +98,14 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         self._moved = False  # by the user, who then keeps control of the camera
         self._points = np.zeros((0, 3))  # of the surface, NaN where it has a hole
         self._surface: SurfaceState | None = None
+        self._box: _Box | None = None
+        self.smile_line = gl.GLLinePlotItem(
+            pos=np.zeros((2, 3)),
+            color=pg.mkColor(SMILE).getRgbF(),
+            width=3,
+            antialias=True,
+            glOptions="translucent",
+        )
         self.readout = Readout(self)
         self._marker = gl.GLScatterPlotItem(
             pos=np.zeros((1, 3)),
@@ -191,10 +199,12 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
 
     def clear_surface(self) -> None:
         self.clear()
+        self.smile_line.setVisible(False)
         self._stop_reading()
         self._extent = np.zeros((0, 3))
         self._points = np.zeros((0, 3))
         self._surface = None
+        self._box = None
 
     def show_surface(self, surface: SurfaceState) -> None:
         self.clear_surface()
@@ -210,6 +220,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             low=np.array([x[0], y[0], step * math.floor(bottom / step)]),
             high=np.array([x[-1], y[-1], step * math.ceil(top / step)]),
         )
+        self._box = box
         self._add_axes(box)
         if not self._moved:
             self._fit()
@@ -233,7 +244,18 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             known = line[np.isfinite(line[:, 2])]
             if len(known) > 1:
                 self._add_line(known + _LINE_LIFT, CARD, 0.5)
+        self.addItem(self.smile_line)
         self.addItem(self._marker)
+
+    def show_smile(self, smile: SmileState) -> None:
+        """Mark where the smile runs across the surface."""
+        if self._box is None:
+            return
+        points = np.column_stack(
+            [smile.log_moneyness, np.full(len(smile.strikes), smile.years), smile.volatilities]
+        )
+        self.smile_line.setData(pos=self._box.place(points) + 2 * _LINE_LIFT)
+        self.smile_line.setVisible(True)
 
     def _add_axes(self, box: _Box) -> None:
         """Grid lines on the floor and the two back walls, with tick labels and titles."""
