@@ -4,11 +4,23 @@ A desktop app that prices options, solves for the volatility the market is imply
 
 > **Status:** all planned milestones are finished. Ideas for later are in the [roadmap](#roadmap).
 
+![The volatility surface, with the smile for one expiry beside it](docs/images/surface.png)
+
 ## What it does
 
 Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes with a Monte Carlo simulation and shows the Greeks, and an arbitrage screen lists prices that contradict each other.
 
 The app is for learning and analysis. It does not place trades or give investment advice.
+
+### Pricing
+
+![An option's price and Greeks beside the form](docs/images/pricing.png)
+
+### Arbitrage checks
+
+![Three problems caused by one overpriced call](docs/images/arbitrage.png)
+
+The screenshots show the built-in demo data.
 
 ## Use cases
 
@@ -141,6 +153,7 @@ volatility-surface-explorer/
     app/
       main.py
   tests/                        Mirrors src/
+  docs/images/                  Screenshots for this file
   pyproject.toml
   README.md
 ```
