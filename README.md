@@ -2,11 +2,11 @@
 
 A desktop app that prices options, solves for the volatility the market is implying, and draws the result as an interactive 3D surface.
 
-> **Status:** the pricing, chain and surface screens work. Arbitrage checks are in progress, see the [roadmap](#roadmap).
+> **Status:** all planned milestones are finished. Ideas for later are in the [roadmap](#roadmap).
 
 ## What it does
 
-Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes with a Monte Carlo simulation and shows the Greeks.
+Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes with a Monte Carlo simulation and shows the Greeks, and an arbitrage screen lists prices that contradict each other.
 
 The app is for learning and analysis. It does not place trades or give investment advice.
 
@@ -25,11 +25,11 @@ The app is for learning and analysis. It does not place trades or give investmen
 - **Error cases:** A price outside the no-arbitrage bounds, which has no solution; a solver that does not converge. Either way the option is skipped and reported, never plotted as a guess.
 
 ### UC4: View the volatility surface
-- **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D.
+- **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D and marks it on the surface. Hovering over either chart reads its values.
 - **Error cases:** Too few valid quotes or expiries to build a surface.
 
 ### UC5: Check for arbitrage
-- **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. It lists each one with the options involved.
+- **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. It lists each one with the options involved and, where there is a trade, its profit per share. The rules are explained in [the math](#the-math).
 - **Error cases:** The same as loading a chain (UC2). Finding nothing is a normal result, and the app says so.
 
 ## Architecture
@@ -85,6 +85,13 @@ volatility-surface-explorer/
         liquidity.py
         spread.py
         arbitrage_bounds.py
+      arbitrage/
+        arbitrage_check.py      ArbitrageCheck (interface), ArbitrageViolation
+        strike_order.py
+        spread_width.py
+        butterfly.py
+        calendar_spread.py      Checks the surface, not single quotes
+        pairs.py                Shared by the checks that compare two strikes
     use_cases/
       gateways.py               OptionsChainGateway, ChainCache,
                                 SurfaceInterpolator (interfaces)
@@ -94,12 +101,14 @@ volatility-surface-explorer/
       load_chain/
       solve_implied_vol/        Called by surface_builder, not by a screen
       build_surface/
+      check_arbitrage/
     interface_adapters/
       view_model.py             ViewModel (observable state)
-      chain_text.py             Wording shared by the chain and surface screens
+      chain_text.py             Wording shared by the ticker screens
       price_option/
       load_chain/
       build_surface/
+      check_arbitrage/
     data_access/
       yfinance_gateway.py
       cached_gateway.py
@@ -113,6 +122,7 @@ volatility-surface-explorer/
       pricing_view.py
       chain_view.py
       surface_view.py
+      arbitrage_view.py
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
       readout.py                Label that follows the mouse over a chart
@@ -142,13 +152,13 @@ Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `Outp
 | Principle | How it applies |
 |-----------|----------------|
 | **Single Responsibility** | Pricing, solving, filtering and drawing are separate classes. `SurfaceView` draws a surface and does not calculate one. |
-| **Open/Closed** | A binomial tree model is added by writing a new `PricingModel`, without editing the interactors. New filters work the same way. |
+| **Open/Closed** | A binomial tree model is added by writing a new `PricingModel`, without editing the interactors. New filters and arbitrage checks on quotes work the same way. |
 | **Liskov Substitution** | Every `OptionsChainGateway` returns the same types and raises the same errors, so `DemoGateway` can stand in for the live one. Shared contract tests check this. |
 | **Interface Segregation** | `PricingModel` only prices. Greeks sit behind a separate `GreeksCalculator`, so a model without them is not forced to fake them. |
 | **Dependency Inversion** | Interactors receive interfaces through their constructors. Only `app/main.py` knows the concrete classes. |
 
 ### Design patterns
-- **Strategy:** interchangeable pricing models, solvers and filters
+- **Strategy:** interchangeable pricing models, solvers, filters and arbitrage checks
 - **Decorator:** `CachedGateway` wraps another gateway and adds caching
 - **Observer:** views update when their view model changes
 
@@ -174,6 +184,17 @@ S_T = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z),   Z ~ N(0, 1)
 
 **Surface:** volatilities are placed on a grid of log-moneyness, `ln(K/F)` with `F = S * e^((r - q)T)`, and time to expiry. Interpolation across expiries uses total variance, `sigma^2 * T`. The surface is not extended beyond the strikes the market quotes, so its edges are uneven.
 
+**Arbitrage checks** look for prices that break a rule which holds whatever the market does:
+
+| Check | The rule |
+|-------|----------|
+| Strike order | A call with a lower strike always pays at least as much as one with a higher strike, so it must not cost less. For puts it is the other way round. |
+| Spread width | Two calls, or two puts, must not differ in price by more than their strikes do, because that gap is the most one can pay over the other. |
+| Butterfly | An option must not cost more than a blend of the strikes on either side, because the blend always pays at least as much. |
+| Calendar | Total variance, `sigma^2 * T`, must not fall as expiry gets longer, because a longer period contains the shorter one. |
+
+The first three compare quotes of the same type and expiry, buying at the ask and selling at the bid, so they only report trades the quotes would allow. The calendar check reads the surface, which is built from mid prices, so its findings are warning signs and not trades.
+
 ### Assumptions and limits
 - Black-Scholes prices **European** options, but US single-stock options are **American** and can be exercised early. The surface uses out-of-the-money options, where the early exercise premium is usually smaller. A binomial tree model is planned to handle it properly.
 - Interest rate and dividend yield are treated as constant.
@@ -181,6 +202,7 @@ S_T = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z),   Z ~ N(0, 1)
 - The interpolated surface is not guaranteed to be arbitrage-free.
 - Options expiring within a week are left out of the surface, because small price errors move their volatility a lot.
 - The filters judge each quote alone, so a stale price that is still possible in theory can pass and leave a spike.
+- Arbitrage profits leave out commissions, and free quotes may be out of date, so a finding usually means a bad price and not free money.
 
 ## Tech stack
 
@@ -202,7 +224,7 @@ SciPy is used outside `domain`, for surface interpolation (behind `SurfaceInterp
 Requires Python 3.11 or newer.
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/harounaiaydeh-dev/volatility-surface-explorer.git
 cd volatility-surface-explorer
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -216,7 +238,7 @@ Run without an internet connection:
 python -m vol_surface.app.main --demo
 ```
 
-Demo mode has one made-up ticker, `DEMO`, plus `NOOPT`, which shows what a ticker without options looks like.
+Demo mode has one made-up ticker, `DEMO`, with one overpriced call for the arbitrage checks to find, plus `NOOPT`, which shows what a ticker without options looks like.
 
 Run the checks:
 
@@ -234,6 +256,7 @@ mypy src
 - **Monte Carlo:** with a fixed seed, the price lands within three standard errors of Black-Scholes.
 - **Implied volatility round trip:** price an option at a known volatility, solve it back, and recover the same number.
 - **Solver fallback:** very low vega cases reach bisection and still converge.
+- **Arbitrage checks:** fair prices give no findings, and a price moved out of line gives the expected trade and profit.
 - **Interactors:** tested with in-memory gateways and fake presenters, with no network or UI.
 - **Architecture:** a test fails if an inner layer imports an outer one.
 
@@ -245,7 +268,7 @@ mypy src
 - [x] **Milestone 3, implied volatility:** Newton, bisection, fallback, round-trip tests
 - [x] **Milestone 4, market data:** demo gateway, live gateway, filters, cache
 - [x] **Milestone 5, surface:** interpolation, 3D surface, 2D smile
-- [ ] **Milestone 6, arbitrage checks:** strike order, spread width, butterflies, calendar, screen
+- [x] **Milestone 6, arbitrage checks:** strike order, spread width, butterflies, calendar, screen
 
 ### Stretch goals
 1. Binomial tree model for American options
