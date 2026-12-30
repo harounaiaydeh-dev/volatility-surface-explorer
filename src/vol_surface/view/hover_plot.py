@@ -4,10 +4,16 @@ from abc import abstractmethod
 
 import pyqtgraph as pg
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QFont, QGuiApplication, QMouseEvent, QPen
 
 from vol_surface.view.readout import Readout
 from vol_surface.view.style import BACKGROUND, MUTED
+
+
+def curve_pen(color: str) -> QPen:
+    """For the lines that carry the data. Without the scale they get thin on a sharp screen."""
+    pen: QPen = pg.mkPen(color, width=3 * QGuiApplication.primaryScreen().devicePixelRatio())
+    return pen
 
 
 class HoverPlot(pg.PlotWidget):  # type: ignore[misc]
@@ -38,6 +44,17 @@ class HoverPlot(pg.PlotWidget):  # type: ignore[misc]
         )
         plot.addItem(self.spot)
         self._show_spot(None)
+
+    def add_value(self, color: str) -> pg.TextItem:
+        """A number written on the chart itself, above the place it is put at."""
+        text = pg.TextItem(color=color, anchor=(0.5, 1.2))
+        font = QFont(self.font())
+        font.setPixelSize(16)
+        font.setWeight(QFont.Weight.Bold)
+        text.setFont(font)
+        text.setZValue(1)
+        self.getPlotItem().addItem(text, ignoreBounds=True)
+        return text
 
     @abstractmethod
     def _read(self, x: float) -> None:
