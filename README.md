@@ -49,7 +49,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** A price outside the no-arbitrage bounds, or equal to what exercising the option now would pay, which has no single solution; a solver that does not converge. Either way the option is skipped and reported, never plotted as a guess.
 
 ### UC4: View the volatility surface
-- **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D and marks it on the surface, and a second expiry can be added to compare. Two more charts show how volatility changes with expiry, and the price range that options expect by each date. Hovering over either chart reads its values.
+- **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Along the bottom, a chart shows the price range that options expect by each expiry. Clicking a date there, or moving along with the arrow keys, shows its volatility smile in 2D and marks it on the surface. A second expiry can be added to compare, and another chart shows how volatility changes with expiry. Hovering over any chart reads its values.
 - **Error cases:** Too few valid quotes or expiries to build a surface.
 
 ### UC5: Check for arbitrage
@@ -164,7 +164,9 @@ volatility-surface-explorer/
       explainable_screen.py     What a screen needs for that
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
-      outlook_plots.py          Volatility and expected price by expiry
+      term_plot.py              Volatility by expiry
+      range_plot.py             Expected price range by expiry
+      date_line.py              Expiry dates along a line, to choose from
       chain_plot.py             Calls and puts by strike
       finding_plots.py          Why an arbitrage finding is a problem
       wrapped_list.py           List whose items can span several lines

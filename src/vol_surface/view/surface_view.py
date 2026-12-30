@@ -1,12 +1,14 @@
-"""The volatility surface screen: the 3D surface beside 2D charts of its expiries."""
+"""The volatility surface screen: the 3D surface with 2D charts of its expiries."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QSplitter,
     QStackedWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
@@ -14,20 +16,20 @@ from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
 from vol_surface.interface_adapters.explain_screen.screens import describe_surface
 from vol_surface.interface_adapters.explain_screen.state import ScreenContext
 from vol_surface.interface_adapters.view_model import ViewModel
-from vol_surface.view.card import Card
+from vol_surface.view.date_line import DateLine
 from vol_surface.view.expiry_picker import ExpiryPicker
 from vol_surface.view.explainable_screen import ExplainableScreen
-from vol_surface.view.outlook_plots import RangePlot, TermPlot
+from vol_surface.view.range_plot import RangePlot
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.smile_plot import SmilePlot
 from vol_surface.view.style import CHOSEN, COMPARED, MUTED_STYLE
 from vol_surface.view.surface_plot import SurfacePlot
+from vol_surface.view.term_plot import TermPlot
 from vol_surface.view.ticker_bar import TickerBar
 
-_NO_COMPARISON = "Compare"
-_DATE_WIDTH = 136  # pixels, enough for a date and the arrow beside it
+_NO_COMPARISON = "Compare dates"
 
 
 class SurfaceView(ExplainableScreen):
@@ -51,46 +53,30 @@ class SurfaceView(ExplainableScreen):
         self.bar.finished.connect(self.header.stop_loading)
 
         self.surface = SurfacePlot()
-        self.expiry = ExpiryPicker()
-        self.expiry.currentIndexChanged.connect(self._refresh)
+        self.dates = DateLine()
+        self.dates.changed.connect(self._refresh)
         self.compared = ExpiryPicker()
         self.compared.currentIndexChanged.connect(self._refresh)
-        self.shown = SegmentedControl(
-            [("Smile", "smile"), ("By expiry", "term"), ("Price range", "range")]
-        )
+        self.compared.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.shown = SegmentedControl([("By strike", "smile"), ("By date", "term")])
         self.shown.changed.connect(self._refresh)
-        self.smile, self.term, self.range = SmilePlot(), TermPlot(), RangePlot()
-        self._pages = QStackedWidget()
-        for page in (self.smile, self.term, self.range):
-            self._pages.addWidget(page)
-        self.caption = QLabel()
-        self.caption.setWordWrap(True)
-        self.caption.setStyleSheet(MUTED_STYLE)
+        self.smile, self.term, self.range = SmilePlot(), TermPlot(), RangePlot(self.dates)
 
-        self.charts = QSplitter(Qt.Orientation.Horizontal)
-        self.hint = QLabel()
-        self.hint.setWordWrap(True)
-        self.hint.setStyleSheet(MUTED_STYLE)
-        surface_card = Card("Surface")
-        surface_card.body.addWidget(self.surface, 1)
-        surface_card.body.addWidget(self.hint)
-        expiry_card = Card("Expiry")
-        expiry_card.body.addWidget(self.shown)
-        expiries = QHBoxLayout()
-        expiries.setSpacing(8)
-        for picker in (self.expiry, self.compared):
-            picker.setMinimumWidth(_DATE_WIDTH)
-            expiries.addWidget(picker, 1)
-        expiry_card.body.addLayout(expiries)
-        expiry_card.body.addWidget(self._pages, 1)
-        expiry_card.body.addWidget(self.caption)
-        self.charts.addWidget(surface_card)
-        self.charts.addWidget(expiry_card)
-        self.charts.setHandleWidth(48)
-        self.charts.setSizes([640, 440])
+        self.charts = QWidget()
+        charts = QVBoxLayout(self.charts)
+        charts.setContentsMargins(0, 0, 0, 0)
+        charts.setSpacing(16)
+        sides = QSplitter(Qt.Orientation.Horizontal)
+        sides.setHandleWidth(48)
+        sides.setChildrenCollapsible(False)
+        sides.addWidget(self.surface)
+        sides.addWidget(self._volatility_side())
+        sides.setSizes([700, 420])
+        charts.addWidget(sides, 5)
+        charts.addWidget(self._price_side(), 2)
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(20)
+        layout.setSpacing(16)
         layout.addWidget(self.header)
         layout.addWidget(self.charts, 1)
         layout.addStretch(0)
@@ -98,6 +84,40 @@ class SurfaceView(ExplainableScreen):
         self._state_changed.connect(self._show)
         view_model.subscribe(self._state_changed.emit)
         self._show(view_model.state)
+
+    def _volatility_side(self) -> QWidget:
+        """What stands out about the volatilities, with the chart that shows it."""
+        side, layout = _column()
+        self.title = QLabel()
+        self.title.setObjectName("finding")
+        self.title.setWordWrap(True)
+        self.caption = _muted()
+        self._pages = QStackedWidget()
+        self._pages.addWidget(self.smile)
+        self._pages.addWidget(self.term)
+        controls = QHBoxLayout()
+        controls.setSpacing(8)
+        controls.addWidget(self.shown)
+        controls.addStretch(1)
+        controls.addWidget(self.compared)
+        layout.addWidget(self.title)
+        layout.addWidget(self.caption)
+        layout.addSpacing(8)
+        layout.addWidget(self._pages, 1)
+        layout.addLayout(controls)
+        return side
+
+    def _price_side(self) -> QWidget:
+        """The expected prices, on top of the dates to choose from."""
+        side, layout = _column()
+        title = QLabel("Where options put the price, two times in three")
+        title.setObjectName("cardTitle")
+        self.hint = _muted()
+        layout.addWidget(title)
+        layout.addWidget(self.hint)
+        layout.addWidget(self.range, 1)
+        layout.addWidget(self.dates)
+        return side
 
     def _show_unexpected_error(self) -> None:
         self._show(
@@ -113,12 +133,16 @@ class SurfaceView(ExplainableScreen):
             self.surface.clear_surface()
         else:
             self.surface.show_surface(state.surface)
-        for plot in (self.term, self.range):
-            plot.show_outlooks(state.smiles, state.spot)
+        self.term.show_outlooks(state.smiles)
+        self.range.show_outlooks(state.smiles, state.spot)
         labels = [smile.label for smile in state.smiles]
-        self.expiry.show_expiries(labels, [len(smile.strikes) for smile in state.smiles])
         # Counted as the largest, so that nothing is compared until the user asks for it.
         self.compared.show_expiries([_NO_COMPARISON, *labels], [1] + [0] * len(labels))
+        self.dates.show_dates(
+            labels,
+            [smile.years for smile in state.smiles],
+            [len(smile.strikes) for smile in state.smiles],
+        )
 
     def context(self) -> ScreenContext:
         smile, compared = self._chosen()
@@ -126,22 +150,19 @@ class SurfaceView(ExplainableScreen):
 
     def _chosen(self) -> tuple[SmileState | None, SmileState | None]:
         """The chosen expiry, and the one to compare it with."""
-        index = self.expiry.currentIndex()
-        if index < 0:  # the list of expiries was emptied
+        smiles, index = self._state.smiles, self.dates.index
+        if not 0 <= index < len(smiles):  # the dates are still those of the previous surface
             return None, None
-        smiles = self._state.smiles
         other = self.compared.currentIndex() - 1  # the first entry stands for no comparison
-        compare = self.shown.value == "smile" and other >= 0 and other != index
+        compare = self.shown.value == "smile" and 0 <= other < len(smiles) and other != index
         return smiles[index], smiles[other] if compare else None
 
     def _refresh(self) -> None:
-        """Show what the lists and buttons above the charts ask for."""
+        """Show what the date and the controls ask for."""
         self.context_changed.emit()
-        shown = self.shown.value
-        self.compared.setVisible(shown == "smile")
-        self._pages.setCurrentWidget(
-            {"smile": self.smile, "term": self.term, "range": self.range}[shown]
-        )
+        by_strike = self.shown.value == "smile"
+        self.compared.setVisible(by_strike)
+        self._pages.setCurrentWidget(self.smile if by_strike else self.term)
         smile, compared = self._chosen()
         if smile is None:
             self.smile.clear_smile()
@@ -150,20 +171,33 @@ class SurfaceView(ExplainableScreen):
         self.smile.show_smile(smile, self._state.spot, compared)
         self.surface.show_smile(smile, compared)
         self.term.choose(smile)
-        self.range.choose(smile)
-        self.hint.setText(
-            "Drag to rotate, scroll to zoom, double-click to reset. "
-            f'<span style="color: {CHOSEN}">White line</span>: the chosen expiry.'
-            + (f' <span style="color: {COMPARED}">Blue line</span>: the other.' if compared else "")
-        )
-        if shown == "term":
+        self.title.setText(smile.title if by_strike else self._state.term_title)
+        if not by_strike:
             self.caption.setText(smile.volatility_text)
-        elif shown == "range":
-            self.caption.setText(smile.range_text)
-        elif compared is not None:
-            self.caption.setText(
-                f'<span style="color: {CHOSEN}">\N{BLACK CIRCLE}</span> {smile.label} &nbsp; '
-                f'<span style="color: {COMPARED}">\N{BLACK SQUARE}</span> {compared.label}'
-            )
+        elif compared is None:
+            self.caption.setText(f"Volatility at each strike, {smile.label}")
         else:
-            self.caption.setText("Each point is one strike. Where it is higher, options cost more.")
+            self.caption.setText(
+                f'<span style="color: {CHOSEN}">\N{BLACK CIRCLE} {smile.label}</span> &nbsp; '
+                f'<span style="color: {COMPARED}">\N{BLACK SQUARE} {compared.label}</span>'
+            )
+        self.hint.setText(
+            smile.range_text  # says why there is none
+            if smile.outlook is None
+            else "A measure of uncertainty, not a forecast. Click a date to look at it."
+        )
+
+
+def _column() -> tuple[QWidget, QVBoxLayout]:
+    side = QWidget()
+    layout = QVBoxLayout(side)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(6)
+    return side, layout
+
+
+def _muted(text: str = "") -> QLabel:
+    label = QLabel(text)
+    label.setWordWrap(True)
+    label.setStyleSheet(MUTED_STYLE)
+    return label

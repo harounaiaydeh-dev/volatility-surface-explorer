@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from vol_surface.app.main import build_surface_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway, demo_volatility
+from vol_surface.view.date_line import labels_that_fit
 from vol_surface.view.hover_plot import HoverPlot
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.surface_plot import fit_camera, nearest_visible, nice_ticks, triangles
@@ -59,14 +60,14 @@ def test_recovers_the_volatility_the_demo_prices_were_made_from(view: SurfaceVie
 def test_selecting_an_expiry_shows_its_smile(view: SurfaceView) -> None:
     build(view, "demo")
     assert view.charts.isVisible()
-    assert view.expiry.count() >= 5
     sizes = [len(smile.strikes) for smile in view._state.smiles]
-    assert sizes[view.expiry.currentIndex()] == max(sizes)
-    view.expiry.setCurrentIndex(0)
+    assert len(sizes) >= 5
+    assert sizes[view.dates.index] == max(sizes)
+    view.dates.choose(0)
     first = view.smile.curve.getData()
-    view.expiry.setCurrentIndex(3)
+    view.dates.choose(3)
     strikes, volatilities = view.smile.curve.getData()
-    assert datetime.strptime(view.expiry.currentText(), "%d %b %Y").date() > now().date()
+    assert datetime.strptime(view.dates.label, "%d %b %Y").date() > now().date()
     assert len(strikes) >= 3
     assert list(volatilities) != list(first[1])
 
@@ -92,7 +93,7 @@ def test_volatility_by_expiry_recovers_the_demo_volatility(view: SurfaceView) ->
     assert high - low >= 5  # changes of a fraction of a point must not fill the chart
 
     smile = view._state.smiles[2]
-    view.expiry.setCurrentIndex(2)
+    view.dates.choose(2)
     assert view.term.chosen.getData()[0] == [smile.years]
     assert smile.label in view.caption.text()
     assert smile.label in hover(view.term, smile.years)
@@ -100,36 +101,70 @@ def test_volatility_by_expiry_recovers_the_demo_volatility(view: SurfaceView) ->
 
 def test_price_range_widens_from_the_spot_price(view: SurfaceView) -> None:
     build(view, "demo")
-    view.shown.buttons["range"].click()
-    assert view.range.isVisible()
-    lows, highs = view.range.low.getData()[1], view.range.high.getData()[1]
-    assert lows[0] == highs[0] == 100
-    assert np.all(np.diff(lows) < 0)
-    assert np.all(np.diff(highs) > 0)
+    lows, highs = view.range.edges()  # which are further down the screen for lower prices
+    assert len(lows) == len(highs) == len(view._state.smiles) + 1
+    assert lows[0] == highs[0]
+    assert np.all(np.diff([point.y() for point in lows]) > 0)
+    assert np.all(np.diff([point.y() for point in highs]) < 0)
+    assert 0 < highs[-1].y() < lows[-1].y() < view.range.height()
 
-    view.expiry.setCurrentIndex(4)
     smile = view._state.smiles[4]
     assert smile.outlook is not None
-    assert list(view.range.chosen.getData()[1]) == [smile.outlook.low, smile.outlook.high]
-    assert view.caption.text() == smile.range_text
-    assert smile.label in hover(view.range, smile.years)
+    x = round(view.dates.place(smile.years))
+    QTest.mouseMove(view.range, QPoint(x, 40))
+    QTest.qWait(10)
+    text = view.range.readout.text()
+    assert f"{smile.outlook.low:,.2f} to {smile.outlook.high:,.2f}" in text
+    assert smile.label in text
+
+
+def test_a_date_can_be_clicked_or_reached_with_the_keyboard(view: SurfaceView) -> None:
+    build(view, "demo")
+    smiles = view._state.smiles
+
+    def click(widget: QWidget, index: int) -> None:
+        point = QPoint(round(view.dates.place(smiles[index].years)) + 3, 20)
+        QTest.mouseClick(widget, Qt.MouseButton.LeftButton, pos=point)
+
+    click(view.dates, 1)
+    assert view.dates.label == smiles[1].label
+    click(view.range, 4)
+    assert view.dates.label == smiles[4].label
+    assert smiles[4].label in view.caption.text()
+    assert tuple(view.smile.curve.getData()[0]) == smiles[4].strikes
+    QTest.keyClick(view.dates, Qt.Key.Key_Right)
+    assert view.dates.label == smiles[5].label
+    for _ in smiles:
+        QTest.keyClick(view.dates, Qt.Key.Key_Left)
+    assert view.dates.index == 0  # and stays there
+
+
+def test_labels_do_not_overlap() -> None:
+    spans = [(0, 40), (30, 70), (90, 130), (140, 180)]
+    assert labels_that_fit(spans, [1, 0, 2, 3]) == {1, 2}  # 0 overlaps, 3 is too close
+    assert labels_that_fit(spans, [0, 3, 1, 2]) == {0, 3}
 
 
 def test_an_expiry_without_an_outlook_is_left_out(view: SurfaceView) -> None:
     build(view, "demo")
     state = view._state
-    first = replace(state.smiles[0], outlook=None, volatility_text="No figure.")
+    first = replace(
+        state.smiles[0], outlook=None, volatility_text="No figure.", range_text="No range."
+    )
     view._show(replace(state, smiles=(first, *state.smiles[1:])))
-    view.expiry.setCurrentIndex(0)
+    view.dates.choose(0)
     view.shown.buttons["term"].click()
     assert len(view.term.curve.getData()[0]) == len(state.smiles) - 1
     assert not len(view.term.chosen.getData()[0])
     assert view.caption.text() == "No figure."
+    assert view.hint.text() == "No range."
+    assert len(view.range.edges()[0]) == len(state.smiles)  # which includes today
+    assert not view.range.grab().isNull()
 
 
 def test_two_expiries_can_be_compared(view: SurfaceView) -> None:
     build(view, "demo")
-    view.expiry.setCurrentIndex(5)
+    view.dates.choose(5)
     assert not view.surface.compared_line.visible()
 
     first, second = view._state.smiles[5], view._state.smiles[3]
@@ -137,7 +172,8 @@ def test_two_expiries_can_be_compared(view: SurfaceView) -> None:
     assert tuple(view.smile.curve.getData()[0]) == first.strikes
     assert tuple(view.smile.compared.getData()[0]) == second.strikes
     assert view.surface.compared_line.visible()
-    assert "Blue line" in view.hint.text()
+    assert view.surface.compared_name.text == second.label
+    assert view.surface.smile_name.text == first.label
     assert first.label in view.caption.text() and second.label in view.caption.text()
 
     both = next(strike for strike in first.strikes if strike in second.strikes)
@@ -155,7 +191,7 @@ def test_two_expiries_can_be_compared(view: SurfaceView) -> None:
 
     build(view, "demo")
     assert view.compared.currentText() == second.label
-    view.expiry.setCurrentText(second.label)  # nothing to compare an expiry with itself
+    view.dates.choose(3)  # nothing to compare an expiry with itself
     assert not view.surface.compared_line.visible()
 
 
@@ -164,7 +200,7 @@ def test_errors_replace_the_previous_surface(view: SurfaceView) -> None:
     build(view, "nope")
     assert "NOPE" in view.header.error.text()
     assert not view.charts.isVisible()
-    assert view.expiry.count() == 0
+    assert view.dates.index == -1
     assert not view.surface.items
 
 
@@ -256,10 +292,10 @@ def test_hovering_shows_the_volatility_there(view: SurfaceView) -> None:
 
 def test_reloading_keeps_the_chosen_expiry(view: SurfaceView) -> None:
     build(view, "demo")
-    view.expiry.setCurrentIndex(1)
-    chosen = view.expiry.currentText()
+    view.dates.choose(1)
+    chosen = view.dates.label
     build(view, "demo")
-    assert view.expiry.currentText() == chosen
+    assert view.dates.label == chosen
     assert len(view.smile.curve.getData()[0]) == len(view._state.smiles[1].strikes)
 
 
@@ -275,7 +311,7 @@ def test_hovering_reads_the_nearest_strike(view: SurfaceView) -> None:
     assert f"Strike {strikes[1]:,.2f}" in plot.readout.text()
     assert f"{volatilities[1]:.2f}%" in plot.readout.text()
 
-    view.expiry.setCurrentIndex(0)
+    view.dates.choose(0)
     assert not plot.readout.isVisible()
 
 
@@ -285,7 +321,7 @@ def test_chosen_smile_lies_on_the_surface(view: SurfaceView) -> None:
     assert surface is not None
     columns = len(surface.log_moneyness)
     for index in (3, 5):
-        view.expiry.setCurrentIndex(index)
+        view.dates.choose(index)
         assert plot.smile_line.visible()
         line = plot.smile_line.pos
         assert len(line) == len(view._state.smiles[index].strikes)
