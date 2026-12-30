@@ -78,7 +78,7 @@ def test_filters_quotes_and_counts_each_removal_once() -> None:
         dividend_yield=0.01,
         age=timedelta(hours=3),
         is_offline_copy=True,
-        quotes=(QuoteOutputData(EXPIRY, 100, "call", 9, 10, 50, 60),),
+        quotes=(QuoteOutputData(EXPIRY, 1, 100, "call", 9, 10, 50, 60),),
         removed={LiquidityFilter().reason: 2, ArbitrageBoundsFilter().reason: 1},
     )
 

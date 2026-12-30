@@ -16,6 +16,7 @@ from vol_surface.interface_adapters.explain_screen.screens import (
     describe_surface,
 )
 from vol_surface.interface_adapters.load_chain.state import (
+    BalanceState,
     ExpiryState,
     LoadChainState,
     QuoteState,
@@ -53,23 +54,30 @@ def quote(volume: int, open_interest: int) -> QuoteState:
     return QuoteState(volume, open_interest, f"{volume} traded")
 
 
+def expiry_state(*strikes: StrikeState) -> ExpiryState:
+    volume = BalanceState("Many more calls", 1213, 73)
+    return ExpiryState("2030-01-18", 1, strikes, (), volume, BalanceState("Level", 950, 410))
+
+
 def test_chain_finds_the_busiest_strikes() -> None:
-    strikes = (
+    expiry = expiry_state(
         StrikeState(90, call=quote(5, 900), put=quote(70, 10)),
         StrikeState(100, call=quote(1200, 20)),
         StrikeState(110, call=quote(8, 30), put=quote(3, 400)),
     )
-    expiry = ExpiryState("2030-01-18", strikes)
     state = LoadChainState(facts=FACTS, spot=101, expiries=(expiry,))
     context = describe_chain(state, expiry, "volume")
     assert "busiest call for 2030-01-18 is the 100.00 strike, with 1,200." in context.about
     assert "busiest put for 2030-01-18 is the 90.00 strike, with 70." in context.about
     assert "Calls still open: 950, most of them at strike 90.00 with 900" in context.facts
-    assert "400" in describe_chain(state, expiry, "open interest").about
+    assert "The heading says: Many more calls" in context.facts
+    held = describe_chain(state, expiry, "open interest")
+    assert "400" in held.about
+    assert "The heading says: Level" in held.facts
 
 
 def test_chain_without_puts() -> None:
-    expiry = ExpiryState("2030-01-18", (StrikeState(100, call=quote(1, 1)),))
+    expiry = expiry_state(StrikeState(100, call=quote(1, 1)))
     context = describe_chain(LoadChainState(facts=FACTS, spot=100), expiry, "volume")
     assert "There are no puts with a reliable price" in context.facts
 

@@ -4,13 +4,15 @@ import threading
 from collections.abc import Callable, Iterator
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from vol_surface.app.main import build_chain_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway
+from vol_surface.interface_adapters.load_chain.state import QuoteState, StrikeState
 from vol_surface.use_cases.gateways import LoadedChain, OptionsChainGateway
+from vol_surface.view.chain_plot import round_step
 from vol_surface.view.chain_view import ChainView
 from vol_surface.view.shared_ticker import SharedTicker
 
@@ -53,19 +55,19 @@ def test_shows_the_chain_and_what_was_removed(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
     assert view.header.facts["Spot price"] == "100.00"
-    assert view.header.facts["Quotes kept"] == f"{view.table.rowCount()} of 294"
+    kept = sum(len(expiry.rows) for expiry in view._state.expiries)
+    assert view.header.facts["Quotes kept"] == f"{kept} of 294"
     assert "bounds" in view.header.detail.text()
     assert not view.header.detail.isVisible()  # until the user asks for it
     view.header.line.linkActivated.emit("#")
     assert view.header.detail.isVisible()
-    assert view.table.rowCount() > 100
+    assert kept > 100
     assert not view.header.error.isVisible()
 
 
 def hover(view: ChainView, strike: float) -> str:
-    box = view.chart.getPlotItem().vb
-    x = box.mapViewToScene(QPointF(strike, 0)).x()
-    QTest.mouseMove(view.chart.viewport(), QPoint(round(x), view.chart.height() // 2))
+    x = round(view.chart.place(strike))
+    QTest.mouseMove(view.chart, QPoint(x, view.chart.height() // 2))
     QTest.qWait(10)
     return view.chart.readout.text() if view.chart.readout.isVisible() else ""
 
@@ -74,35 +76,81 @@ def test_draws_calls_up_and_puts_down(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
     assert view.chart.isVisible()
-    expiry = view._state.expiries[view.expiry.currentIndex()]
+    expiry = view._state.expiries[view.dates.index]
     assert len(expiry.strikes) == max(len(other.strikes) for other in view._state.expiries)
-    for bars, sign, side in ((view.chart.calls, 1, "call"), (view.chart.puts, -1, "put")):
-        assert list(bars.opts["x"]) == [strike.strike for strike in expiry.strikes]
-        quotes = [getattr(strike, side) for strike in expiry.strikes]
-        expected = [sign * quote.volume if quote else 0 for quote in quotes]
-        assert list(bars.opts["height"]) == expected
-        assert f"{sum(map(abs, expected)):,}" in view.legend.text()
+    assert view.chart.calls == [
+        strike.call.volume if strike.call else 0 for strike in expiry.strikes
+    ]
+    assert view.chart.puts == [strike.put.volume if strike.put else 0 for strike in expiry.strikes]
+    assert view.title.text() == expiry.volume.title
+    assert f"{sum(view.chart.calls):,} calls" in view.caption.text()
+    assert f"{sum(view.chart.puts):,} puts" in view.caption.text()
+    assert expiry.label in view.caption.text()
+
+
+def test_bars_share_one_scale_and_stay_inside(open_view: Open) -> None:
+    view = open_view(DemoGateway(now))
+    load(view, "demo")
+    bars = view.chart.bars()
+    call, put = max(view.chart.calls), max(view.chart.puts)
+    up = bars[view.chart.calls.index(call)][0]
+    down = bars[view.chart.puts.index(put)][1]
+    assert up.height() / call == pytest.approx(down.height() / put)
+    assert up.bottom() < down.top()
+    assert up.top() > 0
+    assert down.bottom() < view.chart.height()
+    for (above, below), calls, puts in zip(bars, view.chart.calls, view.chart.puts, strict=True):
+        assert (above.height() > 0) == (calls > 0)
+        assert (below.height() > 0) == (puts > 0)
+
+
+def quote(count: int) -> QuoteState:
+    return QuoteState(count, count, "")
+
+
+@pytest.mark.parametrize(
+    "strikes",
+    [
+        (),
+        (StrikeState(100, call=quote(1)),),  # the price is the same, so there is no width to use
+        (StrikeState(90, put=quote(0)), StrikeState(120, call=quote(0))),
+        tuple(StrikeState(20 + i / 2, quote(i), quote(9)) for i in range(2000)),
+    ],
+)
+def test_draws_unusual_chains(open_view: Open, strikes: tuple[StrikeState, ...]) -> None:
+    chart = open_view(DemoGateway(now)).chart
+    chart.show_strikes(strikes, 100, lambda quote: quote.volume)
+    chart.resize(600, 300)
+    assert not chart.grab().isNull()
+    for up, down in chart.bars():
+        assert 0 <= up.left() < up.right() <= chart.width()
+        assert 0 <= up.top() <= down.bottom() <= chart.height()
+
+
+@pytest.mark.parametrize(("least", "step"), [(0.3, 0.5), (1, 1), (1.2, 2), (4.1, 5), (70, 100)])
+def test_axis_has_round_steps(least: float, step: float) -> None:
+    assert round_step(least) == pytest.approx(step)
 
 
 def test_can_show_open_interest_and_another_expiry(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
-    volumes = list(view.chart.calls.opts["height"])
+    volumes = view.chart.calls
     view.measure.buttons["open interest"].click()
-    held = list(view.chart.calls.opts["height"])
-    assert sum(held) > sum(volumes)
-    assert "open" in view.chart.getPlotItem().getAxis("left").labelText
-    view.expiry.setCurrentIndex(1)
-    strikes = [strike.strike for strike in view._state.expiries[1].strikes]
-    assert list(view.chart.calls.opts["x"]) == strikes
+    assert sum(view.chart.calls) > sum(volumes)
+    assert "still open" in view.caption.text()
+    view.dates.choose(1)
+    chosen = view._state.expiries[1]
+    assert len(view.chart.calls) == len(chosen.strikes)
+    assert view.title.text() == chosen.open_interest.title
     load(view, "demo")
-    assert view.expiry.currentIndex() == 1  # a reload keeps what was chosen
+    assert view.dates.index == 1  # a reload keeps what was chosen
 
 
 def test_hovering_reads_both_prices_of_the_nearest_strike(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
-    strikes = view._state.expiries[view.expiry.currentIndex()].strikes
+    strikes = view._state.expiries[view.dates.index].strikes
     for strike in (strikes[0], strikes[len(strikes) // 2], strikes[-1]):
         text = hover(view, strike.strike + 1)
         assert f"Strike {strike.strike:,.2f}" in text
@@ -116,9 +164,14 @@ def test_table_is_one_click_away(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
     assert not view.table.isVisible()
-    view.shown_as.buttons["table"].click()
+    view.show_table.click()
     assert view.table.isVisible()
     assert not view.chart.isVisible()
+    view.dates.choose(0)
+    assert view.table.rowCount() == len(view._state.expiries[0].rows)
+    assert view.show_table.text() == "Show chart"
+    view.show_table.click()
+    assert view.chart.isVisible()
 
 
 def test_errors_replace_the_previous_chain(open_view: Open) -> None:
@@ -129,7 +182,7 @@ def test_errors_replace_the_previous_chain(open_view: Open) -> None:
     assert view.table.rowCount() == 0
     assert not view.header.facts
     assert not view.results.isVisible()
-    assert not len(view.chart.calls.opts["x"])
+    assert not view.chart.calls
 
 
 class BlockingGateway(OptionsChainGateway):

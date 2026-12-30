@@ -1,18 +1,31 @@
 """The options chain screen: the quotes that passed the filters, as a chart or as a table."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from vol_surface.interface_adapters.explain_screen.screens import describe_chain
 from vol_surface.interface_adapters.explain_screen.state import ScreenContext
 from vol_surface.interface_adapters.load_chain.controller import LoadChainController
-from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState, QuoteState
+from vol_surface.interface_adapters.load_chain.state import (
+    COLUMNS,
+    BalanceState,
+    ExpiryState,
+    LoadChainState,
+    QuoteState,
+)
 from vol_surface.interface_adapters.view_model import ViewModel
-from vol_surface.view.card import Card
 from vol_surface.view.chain_plot import ChainPlot
-from vol_surface.view.expiry_picker import ExpiryPicker
+from vol_surface.view.date_line import DateLine
 from vol_surface.view.explainable_screen import ExplainableScreen
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
@@ -23,10 +36,21 @@ from vol_surface.view.ticker_bar import TickerBar
 
 NUMBER_COLUMNS = {"Strike", "Bid", "Ask", "Volume", "Open interest"}
 
-# What the bars can show: the axis label, and where to find the figure.
-MEASURES: dict[str, tuple[str, Callable[[QuoteState], int]]] = {
-    "volume": ("Contracts traded", lambda quote: quote.volume),
-    "open interest": ("Contracts still open", lambda quote: quote.open_interest),
+
+@dataclass(frozen=True, slots=True)
+class Measure:
+    """Something the bars can stand for."""
+
+    count: Callable[[QuoteState], int]
+    balance: Callable[[ExpiryState], BalanceState]
+    done: str  # as in "50 calls traded"
+
+
+MEASURES = {
+    "volume": Measure(lambda quote: quote.volume, lambda expiry: expiry.volume, "traded"),
+    "open interest": Measure(
+        lambda quote: quote.open_interest, lambda expiry: expiry.open_interest, "still open"
+    ),
 }
 
 
@@ -51,31 +75,35 @@ class ChainView(ExplainableScreen):
         self.bar.finished.connect(self.header.stop_loading)
 
         self._state = view_model.state
-        self.shown_as = SegmentedControl([("Chart", "chart"), ("Table", "table")])
-        self.shown_as.changed.connect(self._switch)
-        self.expiry = ExpiryPicker()
-        self.expiry.currentIndexChanged.connect(self._draw)
+        self.title = QLabel()
+        self.title.setObjectName("finding")
+        self.title.setWordWrap(True)
+        self.caption = QLabel()
+        self.caption.setWordWrap(True)
+        self.caption.setStyleSheet(MUTED_STYLE)
         self.measure = SegmentedControl([("Volume", "volume"), ("Open interest", "open interest")])
         self.measure.changed.connect(self._draw)
+        self.show_table = QPushButton("Show table")
+        self.show_table.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click needs no focus ring
+        self.show_table.clicked.connect(self._switch)
         self.chart = ChainPlot()
-        self.legend = QLabel()
         self.table = TextTable(COLUMNS, numbers=NUMBER_COLUMNS)
+        self._pages = QStackedWidget()
+        self._pages.addWidget(self.chart)
+        self._pages.addWidget(self.table)
+        self.dates = DateLine()
+        self.dates.changed.connect(self._choose)
 
         self.results = QWidget()
         results = QVBoxLayout(self.results)
-        results.setContentsMargins(0, 0, 0, 0)
-        results.setSpacing(12)
-        self._pages = QStackedWidget()
-        self._pages.addWidget(self._build_chart_card())
-        self._pages.addWidget(self.table)
-        switch = QHBoxLayout()
-        switch.addWidget(self.shown_as)
-        switch.addStretch(1)  # keeps the buttons small
-        results.addLayout(switch)
+        results.setContentsMargins(0, 8, 0, 0)
+        results.setSpacing(16)
+        results.addLayout(self._heading())
         results.addWidget(self._pages, 1)
+        results.addWidget(self.dates)
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(20)
+        layout.setSpacing(16)
         layout.addWidget(self.header)
         layout.addWidget(self.results, 1)
         layout.addStretch(0)  # keeps the rest at the top while the results are hidden
@@ -84,29 +112,33 @@ class ChainView(ExplainableScreen):
         view_model.subscribe(self._state_changed.emit)
         self._show(view_model.state)
 
-    def _build_chart_card(self) -> QWidget:
-        card = Card("Calls and puts by strike")
-        controls = QHBoxLayout()
-        controls.setSpacing(12)
-        self.expiry.setMinimumWidth(150)
-        controls.addWidget(self.expiry)
-        controls.addWidget(self.measure)
-        controls.addStretch(1)
-        controls.addWidget(self.legend)
-        hint = QLabel("Hover over a strike to see its prices. Removed quotes are not counted.")
-        hint.setStyleSheet(MUTED_STYLE)
-        card.body.addLayout(controls)
-        card.body.addWidget(self.chart, 1)
-        card.body.addWidget(hint)
-        return card
+    def _heading(self) -> QHBoxLayout:
+        """What stands out, beside the buttons that change what is shown."""
+        texts = QVBoxLayout()
+        texts.setSpacing(6)
+        texts.addWidget(self.title)
+        texts.addWidget(self.caption)
+        heading = QHBoxLayout()
+        heading.setSpacing(8)
+        heading.addLayout(texts, 1)
+        heading.addSpacing(24)
+        for button in (self.measure, self.show_table):
+            heading.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        heading.insertSpacing(heading.count() - 1, 16)  # it does something else than the others
+        return heading
 
     def context(self) -> ScreenContext:
-        index = self.expiry.currentIndex()
-        expiry = self._state.expiries[index] if index >= 0 else None
-        return describe_chain(self._state, expiry, self.measure.value)
+        return describe_chain(self._state, self._chosen(), self.measure.value)
+
+    def _chosen(self) -> ExpiryState | None:
+        expiries, index = self._state.expiries, self.dates.index
+        # The dates can still be those of the previous chain.
+        return expiries[index] if 0 <= index < len(expiries) else None
 
     def _switch(self) -> None:
-        self._pages.setCurrentIndex(0 if self.shown_as.value == "chart" else 1)
+        to_table = self._pages.currentWidget() is self.chart
+        self._pages.setCurrentWidget(self.table if to_table else self.chart)
+        self.show_table.setText("Show chart" if to_table else "Show table")
 
     def _show_unexpected_error(self) -> None:
         self._show(LoadChainState(error="Something went wrong while loading. Try again."))
@@ -114,28 +146,37 @@ class ChainView(ExplainableScreen):
     def _show(self, state: LoadChainState) -> None:
         self._state = state
         self.header.show_result(state.error, state.notice, state.facts, state.detail)
-        self.table.show_rows(state.rows)
-        self.expiry.show_expiries(
+        self.results.setVisible(bool(state.expiries))
+        self.dates.show_dates(
             [expiry.label for expiry in state.expiries],
+            [expiry.years for expiry in state.expiries],
             [len(expiry.strikes) for expiry in state.expiries],
         )
-        self.results.setVisible(bool(state.rows))
+
+    def _choose(self) -> None:
+        """Show the quotes of the chosen date."""
+        expiry = self._chosen()
+        self.table.show_rows(expiry.rows if expiry else ())
+        self._draw()
 
     def _draw(self) -> None:
-        """Show the chosen expiry and measure on the chart."""
+        """Show the chosen date and measure on the chart."""
         self.context_changed.emit()
-        index = self.expiry.currentIndex()
-        if index < 0:  # there are no expiries
+        expiry = self._chosen()
+        if expiry is None:
             self.chart.clear_strikes()
-            self.legend.clear()
             return
-        strikes = self._state.expiries[index].strikes
-        label, count = MEASURES[self.measure.value]
-        self.chart.show_strikes(strikes, self._state.spot, label, count)
-        calls = sum(count(strike.call) for strike in strikes if strike.call)
-        puts = sum(count(strike.put) for strike in strikes if strike.put)
-        self.legend.setText(
-            f'<span style="color: {CALLS}">\N{BLACK SQUARE}</span> Calls {calls:,}'
-            "&nbsp;&nbsp;&nbsp;&nbsp;"
-            f'<span style="color: {PUTS}">\N{BLACK SQUARE}</span> Puts {puts:,}'
+        measure = MEASURES[self.measure.value]
+        self.chart.show_strikes(expiry.strikes, self._state.spot, measure.count)
+        balance = measure.balance(expiry)
+        self.title.setText(balance.title)
+        self.chart.setAccessibleDescription(balance.title)
+        self.caption.setText(
+            f'<b style="color: {CALLS}">{_counted(balance.calls, "call")}</b> and '
+            f'<b style="color: {PUTS}">{_counted(balance.puts, "put")}</b> '
+            f"{measure.done} for {expiry.label}, among the quotes kept"
         )
+
+
+def _counted(count: int, name: str) -> str:
+    return f"{count:,} {name}{'' if count == 1 else 's'}"

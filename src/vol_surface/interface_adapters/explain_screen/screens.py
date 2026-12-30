@@ -132,6 +132,8 @@ def describe_chain(
         f"A longer bar means more {counted}."
     )
     facts += [f"The chart shows: {counted}", f"Chosen expiry: {expiry.label}"]
+    balance = expiry.volume if measure == "volume" else expiry.open_interest
+    facts.append(f"The heading says: {balance.title}")
     calls = [(strike.strike, strike.call) for strike in expiry.strikes if strike.call]
     puts = [(strike.strike, strike.put) for strike in expiry.strikes if strike.put]
     for kind, quotes in (("call", calls), ("put", puts)):

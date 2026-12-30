@@ -22,9 +22,22 @@ class StrikeState:
 
 
 @dataclass(frozen=True, slots=True)
+class BalanceState:
+    """How many contracts there are of either type, and what stands out about it."""
+
+    title: str
+    calls: int
+    puts: int
+
+
+@dataclass(frozen=True, slots=True)
 class ExpiryState:
     label: str
+    years: float  # until then
     strikes: tuple[StrikeState, ...]  # in rising order
+    rows: tuple[tuple[str, ...], ...]  # the same quotes, with one text per entry in COLUMNS
+    volume: BalanceState
+    open_interest: BalanceState
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,10 +47,9 @@ class LoadChainState:
     facts: tuple[Fact, ...] = ()
     notice: str = ""  # something the user should know about the data's age
     detail: str = ""  # what was left out, and why
-    rows: tuple[tuple[str, ...], ...] = ()  # one text per entry in COLUMNS
     error: str = ""
     spot: float = 0.0
-    expiries: tuple[ExpiryState, ...] = ()  # the same quotes as `rows`, for the chart
+    expiries: tuple[ExpiryState, ...] = ()  # in rising order
 
 
-COLUMNS = ("Expiry", "Strike", "Type", "Bid", "Ask", "Volume", "Open interest")
+COLUMNS = ("Type", "Strike", "Bid", "Ask", "Volume", "Open interest")

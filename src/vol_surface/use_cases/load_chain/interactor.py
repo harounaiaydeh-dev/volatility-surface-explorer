@@ -45,6 +45,7 @@ class LoadChainInteractor(LoadChainInputBoundary):
 def _to_output(quote: OptionQuote) -> QuoteOutputData:
     return QuoteOutputData(
         expiry=quote.expiry,
+        years=quote.contract.time_to_expiry,
         strike=quote.contract.strike,
         option_type=quote.contract.option_type.value,
         bid=quote.bid,
