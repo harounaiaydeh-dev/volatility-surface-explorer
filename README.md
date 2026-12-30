@@ -4,7 +4,7 @@ A desktop app that prices options, solves for the volatility the market is imply
 
 > **Status:** all planned milestones are finished. Ideas for later are in the [roadmap](#roadmap).
 
-![The volatility surface, with the smile for one expiry beside it](docs/images/surface.png)
+![The volatility surface, with the smiles of two expiries beside it](docs/images/surface.png)
 
 ## What it does
 
@@ -19,6 +19,10 @@ The app is for learning and analysis. It does not place trades or give investmen
 ### Options chain
 
 ![Calls going up and puts going down from each strike](docs/images/chain.png)
+
+### Expected price range
+
+![The range that options expect, widening with time](docs/images/range.png)
 
 ### Arbitrage checks
 
@@ -41,7 +45,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** A price outside the no-arbitrage bounds, or equal to what exercising the option now would pay, which has no single solution; a solver that does not converge. Either way the option is skipped and reported, never plotted as a guess.
 
 ### UC4: View the volatility surface
-- **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D and marks it on the surface. Hovering over either chart reads its values.
+- **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D and marks it on the surface, and a second expiry can be added to compare. Two more charts show how volatility changes with expiry, and the price range that options expect by each date. Hovering over either chart reads its values.
 - **Error cases:** Too few valid quotes or expiries to build a surface.
 
 ### UC5: Check for arbitrage
@@ -244,6 +248,12 @@ Some American prices have no single answer. A put with a strike of 150 on a stoc
 
 The European model does not know about the right to exercise early, so it explains the extra value with volatility that is not there. The error is largest close to the current price and for late expiries. Out-of-the-money calls hardly change, because with a dividend this small there is little to gain from exercising them early.
 
+**Expected price range:** each expiry's volatility at the forward price `F` is read off its smile, on a straight line between the nearest two strikes. If it is right, and prices move the way Black-Scholes assumes, the price ends up in this range about 68% of the time:
+
+```
+F * exp(-sigma^2 * T / 2 - sigma * sqrt(T))   to   F * exp(-sigma^2 * T / 2 + sigma * sqrt(T))
+```
+
 **Surface:** volatilities are placed on a grid of log-moneyness, `ln(K/F)` with `F = S * e^((r - q)T)`, and time to expiry. Interpolation across expiries uses total variance, `sigma^2 * T`. The surface is not extended beyond the strikes the market quotes, so its edges are uneven.
 
 **Arbitrage checks** look for prices that break a rule which holds whatever the market does:
@@ -263,6 +273,7 @@ The first three compare quotes of the same type and expiry, buying at the ask an
 - The surface uses a tree with 200 steps, which puts its volatilities within about 0.05 percentage points of a much finer tree.
 - Interest rate and dividend yield are treated as constant.
 - Free market data may be delayed or stale, which is why quotes are filtered before solving.
+- The expected price range uses one volatility per expiry, so it ignores the shape of the smile. It says how uncertain the market is, not where the price will go.
 - The interpolated surface is not guaranteed to be arbitrage-free.
 - Options expiring within a week are left out of the surface, because small price errors move their volatility a lot.
 - The filters judge each quote alone, so a stale price that is still possible in theory can pass and leave a spike.
@@ -363,6 +374,7 @@ mypy src
 - **Monte Carlo:** with a fixed seed, the price lands within three standard errors of Black-Scholes.
 - **Implied volatility round trip:** price an option at a known volatility, solve it back, and recover the same number. Checked for European and American options.
 - **Solver fallback:** very low vega cases reach bisection and still converge.
+- **Expected price range:** about 68% of simulated prices end inside it, and Black-Scholes gives the same chances.
 - **Arbitrage checks:** fair prices give no findings, and a price moved out of line gives the expected trade and profit.
 - **C++ against Python:** both trees give the same price to nine decimal places, from almost no volatility to 2,000%. These tests are skipped if the C++ package is not installed.
 - **Interactors:** tested with in-memory gateways and fake presenters, with no network or UI.
