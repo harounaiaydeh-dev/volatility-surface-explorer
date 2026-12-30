@@ -129,6 +129,7 @@ volatility-surface-explorer/
       demo_gateway.py           Offline sample data
       expiry.py                 Expiry dates to years
       scipy_interpolator.py     Implements SurfaceInterpolator
+      native_binomial_tree.py   Implements PricingModel with vol_native
     view/
       main_window.py
       sidebar.py                Navigation between screens

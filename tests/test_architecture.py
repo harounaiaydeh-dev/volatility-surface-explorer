@@ -19,7 +19,16 @@ ALLOWED: dict[str, set[str]] = {
     "domain": {"numpy"},
     "use_cases": {"domain"},
     "interface_adapters": {"use_cases"},
-    "data_access": {"use_cases", "domain", "numpy", "scipy", "yfinance", "pandas", "sqlite3"},
+    "data_access": {
+        "use_cases",
+        "domain",
+        "numpy",
+        "scipy",
+        "yfinance",
+        "pandas",
+        "sqlite3",
+        "vol_native",
+    },
     "view": {"interface_adapters", "PySide6", "pyqtgraph", "OpenGL", "numpy"},
 }
 LAYERS = {*ALLOWED, "app"}
@@ -88,6 +97,7 @@ def test_layer_imports_only_what_it_may(layer: str) -> None:
         ("domain", "import PySide6.QtWidgets"),
         ("domain", "import scipy.stats"),
         ("domain", "import sqlite3"),
+        ("domain", "import vol_native"),
         ("domain", "from vol_surface.use_cases import gateways"),
         ("domain", "from vol_surface import view"),
         ("domain", "from ..data_access import demo_gateway"),
