@@ -7,8 +7,9 @@ import pytest
 
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionContract, OptionType
+from vol_surface.domain.pricing.binomial_tree import BinomialTree
 from vol_surface.domain.pricing.black_scholes import BlackScholes
-from vol_surface.domain.pricing.bounds import price_bounds
+from vol_surface.domain.pricing.bounds import american_price_bounds, price_bounds
 from vol_surface.domain.pricing.monte_carlo import MonteCarlo
 from vol_surface.domain.solvers.bisection import BisectionSolver
 from vol_surface.domain.solvers.fallback import FallbackSolver
@@ -112,6 +113,54 @@ def test_bisection_works_with_a_model_that_has_no_greeks() -> None:
     assert solver.solve(AT_THE_MONEY, MARKET, price(AT_THE_MONEY, 0.3)) == pytest.approx(
         0.3, abs=0.02
     )
+
+
+# --- American options
+
+TREE = BinomialTree(steps=100)
+AMERICAN = BisectionSolver(TREE, tolerance=1e-8, bounds=american_price_bounds)
+
+
+@pytest.mark.parametrize("option_type", OptionType)
+@pytest.mark.parametrize(
+    ("strike", "volatility"), list(product([80.0, 100.0, 125.0], [0.3, 0.6, 2.5]))
+)
+def test_american_round_trip(strike: float, volatility: float, option_type: OptionType) -> None:
+    contract = OptionContract(strike, 0.75, option_type)
+    target = TREE.price(contract, MARKET, volatility).value
+    assert AMERICAN.solve(contract, MARKET, target) == pytest.approx(volatility, abs=1e-7)
+
+
+def test_ignoring_early_exercise_overstates_the_volatility() -> None:
+    """The European model can only explain the extra value with more volatility."""
+    put = OptionContract(100, 1, PUT)
+    target = TREE.price(put, MARKET, 0.2).value
+    assert AMERICAN.solve(put, MARKET, target) == pytest.approx(0.2, abs=1e-6)
+    assert FALLBACK.solve(put, MARKET, target) > 0.205
+
+
+def test_price_worth_only_its_exercise_value_has_no_single_volatility() -> None:
+    put = OptionContract(150, 1, PUT)
+    for volatility in (0.05, 0.1, 0.2):
+        assert TREE.price(put, MARKET, volatility).value == pytest.approx(50)
+    with pytest.raises(NoSolutionError):
+        AMERICAN.solve(put, MARKET, 50)
+    # A European put can be worth this little, so there it has an answer.
+    assert BISECTION.solve(put, MARKET, 50) > 0.2
+
+
+@pytest.mark.parametrize(("option_type", "bad"), [(PUT, 49.0), (PUT, 150.0), (CALL, 100.0)])
+def test_american_price_outside_the_bounds_has_no_solution(
+    option_type: OptionType, bad: float
+) -> None:
+    with pytest.raises(NoSolutionError):
+        AMERICAN.solve(OptionContract(150, 1, option_type), MARKET, bad)
+
+
+def test_bisection_reports_a_volatility_too_high_for_the_model() -> None:
+    """The tree refuses such volatilities, which must not stop the other quotes."""
+    with pytest.raises(ConvergenceError, match="no price"):
+        AMERICAN.solve(OptionContract(100, 2, PUT), MARKET, 99.999)
 
 
 class StubSolver(VolatilitySolver):

@@ -4,6 +4,7 @@ import math
 
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionContract
+from vol_surface.domain.pricing.bounds import price_bounds
 from vol_surface.domain.pricing.pricing_model import GreeksCalculator, PricingModel
 from vol_surface.domain.solvers.volatility_solver import (
     ConvergenceError,
@@ -30,7 +31,10 @@ def _starting_volatility(contract: OptionContract, market: MarketInputs) -> floa
 
 
 class NewtonSolver(VolatilitySolver):
-    """Fast, but gives up with ConvergenceError when vega is close to zero."""
+    """Fast, but gives up with ConvergenceError when vega is close to zero.
+
+    For European options only, since it starts from where their vega peaks.
+    """
 
     def __init__(
         self,
@@ -45,7 +49,7 @@ class NewtonSolver(VolatilitySolver):
         self._max_iterations = max_iterations
 
     def solve(self, contract: OptionContract, market: MarketInputs, price: float) -> float:
-        require_solvable(contract, market, price)
+        require_solvable(price_bounds(contract, market), price)
         volatility = _starting_volatility(contract, market)
         for _ in range(self._max_iterations):
             vega = self._greeks.greeks(contract, market, volatility).vega

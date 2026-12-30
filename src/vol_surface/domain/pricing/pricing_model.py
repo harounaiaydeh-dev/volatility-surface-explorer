@@ -21,7 +21,11 @@ class PricingModel(ABC):
     def price(
         self, contract: OptionContract, market: MarketInputs, volatility: float
     ) -> PriceEstimate:
-        """Price the option. Raises ValueError unless `volatility` is positive and finite."""
+        """Price the option.
+
+        Raises ValueError unless `volatility` is positive and finite, or if it is higher
+        than the model can handle.
+        """
 
 
 class GreeksCalculator(ABC):
