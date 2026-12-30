@@ -1,10 +1,20 @@
 """Finds figures in an answer that did not come from the screen."""
 
 import re
+from collections.abc import Sequence
 
 # Not part of a longer word or date. Commas only between groups of three digits.
 _NUMBER = re.compile(r"(?<![\w.,-])-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\w-]|[.,]\d)")
-_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+# "December 30, 2027", "30 Dec 2027", "30th of December" or "December 2027".
+_DATE_IN_WORDS = re.compile(
+    r"\b(?:(?P<day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?)?"
+    r"(?P<month>January|February|March|April|May|June|July|August|September|October|November"
+    r"|December|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b\.?)"
+    r"(?:\s+(?P<day_after>\d{1,2})(?:st|nd|rd|th)?\b(?![.,]?\d))?(?:,?\s+(?P<year>\d{4})\b)?"
+)
 
 # Small whole numbers are mostly words, as in "two reasons" or "1 share".
 _SMALLEST_FIGURE = 13
@@ -12,6 +22,20 @@ _SMALLEST_FIGURE = 13
 
 def _numbers(text: str) -> list[str]:
     return _NUMBER.findall(_DATE.sub(" ", text))
+
+
+def _is_known(date: re.Match[str], known: Sequence[tuple[int, int, int]]) -> bool:
+    """Whether the parts of the date that were written down match one of the known dates."""
+    month = _MONTHS.index(date["month"][:3].lower()) + 1
+    day, year = date["day"] or date["day_after"], date["year"]
+    if not (day or year):
+        return True  # only a month, or the word "May"
+    return any(
+        month == known_month
+        and (not day or int(day) == known_day)
+        and (not year or int(year) == known_year)
+        for known_year, known_month, known_day in known
+    )
 
 
 def _value(number: str) -> float:
@@ -23,8 +47,12 @@ def unknown_figures(answer: str, sources: str) -> tuple[str, ...]:
 
     A language model can make up a figure that looks right, so the user has to be told.
     """
+    dates = [(int(y), int(m), int(d)) for y, m, d in _DATE.findall(sources)]
+    unknown = [date[0] for date in _DATE.finditer(answer) if date[0] not in sources]
+    unknown += [date[0] for date in _DATE_IN_WORDS.finditer(answer) if not _is_known(date, dates)]
+    answer = _DATE_IN_WORDS.sub(" ", answer)
     known = [_value(number) for number in _numbers(sources)]
-    unknown = [date for date in _DATE.findall(answer) if date not in sources]
+    known += [year for year, _, _ in dates]  # which can be mentioned by itself
     for number in _numbers(answer):
         value = _value(number)
         decimals = len(number.partition(".")[2])

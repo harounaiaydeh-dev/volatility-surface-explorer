@@ -12,7 +12,7 @@ class AnswerProblem(Enum):
 
 class ExplainScreenOutputBoundary(ABC):
     @abstractmethod
-    def present_question(self, question: str) -> None: ...
+    def present_question(self, screen: str, question: str) -> None: ...
 
     @abstractmethod
     def present_answer(self, text: str) -> None:

@@ -19,7 +19,9 @@ from vol_surface.use_cases.gateways import (
 
 Calls = list[tuple[object, ...]]
 
-QUESTION = ExplainScreenInputData("What is this?", "An option.", ("Price: 10.45", "Strike: 100"))
+QUESTION = ExplainScreenInputData(
+    "Pricing", "What is this?", "An option.", ("Price: 10.45", "Strike: 100")
+)
 
 
 class FakeModel(LanguageModel):
@@ -48,8 +50,8 @@ class FakePresenter(ExplainScreenOutputBoundary):
         self.calls: Calls = []
         self.on_answer: Callable[[], None] = lambda: None
 
-    def present_question(self, question: str) -> None:
-        self.calls.append(("question", question))
+    def present_question(self, screen: str, question: str) -> None:
+        self.calls.append(("question", screen, question))
 
     def present_answer(self, text: str) -> None:
         self.calls.append(("answer", text))
@@ -70,7 +72,7 @@ def run(model: FakeModel, input_data: ExplainScreenInputData = QUESTION) -> Call
 
 def test_reports_the_answer_as_it_grows() -> None:
     assert run(FakeModel(" It costs", " 10.45.")) == [
-        ("question", "What is this?"),
+        ("question", "Pricing", "What is this?"),
         ("answer", "It costs"),
         ("answer", "It costs 10.45."),
         ("end", ()),
@@ -82,14 +84,16 @@ def test_warns_about_figures_the_screen_does_not_show() -> None:
 
 
 def test_a_figure_from_the_question_is_not_a_surprise() -> None:
-    question = ExplainScreenInputData("What about 25.50?", "An option.", ())
+    question = ExplainScreenInputData("Pricing", "What about 25.50?", "An option.", ())
     assert run(FakeModel("The screen does not show 25.50."), question)[-1] == ("end", ())
 
 
 def test_the_model_gets_the_screen_and_the_latest_exchanges() -> None:
     model = FakeModel("Yes.")
     earlier = tuple(Exchange(f"q{i}", f"a{i}") for i in range(MAX_EARLIER + 2))
-    run(model, ExplainScreenInputData(" Why? ", "An option.", ("Price: 10.45",), earlier))
+    run(
+        model, ExplainScreenInputData("Pricing", " Why? ", "An option.", ("Price: 10.45",), earlier)
+    )
     first, *others = model.messages
     assert first.role is Role.SYSTEM
     assert "An option." in first.text
@@ -108,7 +112,12 @@ def test_stopping_keeps_what_was_answered_and_stops_the_model() -> None:
     assert presenter.calls[1:] == [("answer", "One."), ("end", ())]
     assert model.closed
 
+    model.parts = ("It costs 77",)  # the start of 77.50, say
+    interactor.execute(QUESTION)
+    assert presenter.calls[-1] == ("end", ())
+
     presenter.on_answer = lambda: None
+    model.parts = ("One.", " Two.", " Three.")
     interactor.execute(QUESTION)  # the next question is answered in full
     assert presenter.calls[-2] == ("answer", "One. Two. Three.")
 
@@ -127,4 +136,4 @@ def test_reports_what_went_wrong(error: LanguageModelError, problem: AnswerProbl
 
 
 def test_ignores_an_empty_question() -> None:
-    assert run(FakeModel("Hello."), ExplainScreenInputData("  ", "An option.", ())) == []
+    assert run(FakeModel("Hello."), ExplainScreenInputData("Pricing", "  ", "An option.", ())) == []

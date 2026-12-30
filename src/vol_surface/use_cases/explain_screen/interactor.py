@@ -55,7 +55,7 @@ class ExplainScreenInteractor(ExplainScreenInputBoundary):
         if not question:
             return
         self._stopped.clear()
-        self._presenter.present_question(question)
+        self._presenter.present_question(input_data.screen, question)
         instructions = _INSTRUCTIONS.format(
             about=input_data.about, facts="\n".join(f"- {fact}" for fact in input_data.facts)
         )
@@ -72,7 +72,10 @@ class ExplainScreenInteractor(ExplainScreenInputBoundary):
         except LanguageModelError as error:
             self._presenter.present_failure(_problem(error), self._model.name)
             return
-        self._presenter.present_end(unknown_figures(answer, f"{instructions}\n{question}"))
+        if self._stopped.is_set():
+            answer = answer.rpartition(" ")[0]  # the last figure may be incomplete
+        sources = "\n".join((input_data.about, *input_data.facts, question))
+        self._presenter.present_end(unknown_figures(answer, sources))
 
 
 def _messages(instructions: str, earlier: Sequence[Exchange], question: str) -> list[Message]:
