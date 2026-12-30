@@ -64,6 +64,10 @@ CACHE_MAX_AGE = timedelta(minutes=15)
 SURFACE_TREE_STEPS = 200
 VOLATILITY_TOLERANCE = 1e-6
 
+# Seconds a background calculation runs before the window gets a turn. Drawing takes many
+# turns, so with Python's default of 0.005 the window freezes while a surface is built.
+THREAD_TURN = 0.0001
+
 
 def now() -> datetime:
     return datetime.now(UTC)
@@ -154,6 +158,7 @@ def build_arbitrage_view(gateway: OptionsChainGateway, ticker: SharedTicker) -> 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    sys.setswitchinterval(THREAD_TURN)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("volatility-surface-explorer")
     apply_theme(app)
