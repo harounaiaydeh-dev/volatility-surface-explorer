@@ -261,7 +261,23 @@ python -m vol_surface.app.main --demo
 
 Demo mode has one made-up ticker, `DEMO`, with one overpriced call for the arbitrage checks to find, plus `NOOPT`, which shows what a ticker without options looks like.
 
-Run the checks:
+### Faster American prices (optional)
+
+The pricing screen prices American options on a binomial tree, which is written in both Python and C++. The app works without the C++ version and uses it if it is installed. Building it needs a C++ compiler:
+
+- **macOS:** `xcode-select --install`
+- **Windows:** Visual Studio Build Tools, with "Desktop development with C++"
+- **Linux:** `g++`, for example from `sudo apt install build-essential`
+
+Then, from the project folder:
+
+```bash
+pip install ./native
+```
+
+To go back to the Python version, run `pip uninstall vol-native`.
+
+### Checks
 
 ```bash
 pytest
@@ -278,6 +294,7 @@ mypy src
 - **Implied volatility round trip:** price an option at a known volatility, solve it back, and recover the same number.
 - **Solver fallback:** very low vega cases reach bisection and still converge.
 - **Arbitrage checks:** fair prices give no findings, and a price moved out of line gives the expected trade and profit.
+- **C++ against Python:** both trees give the same price to nine decimal places, from almost no volatility to 2,000%. These tests are skipped if the C++ package is not installed.
 - **Interactors:** tested with in-memory gateways and fake presenters, with no network or UI.
 - **Architecture:** a test fails if an inner layer imports an outer one.
 

@@ -75,12 +75,21 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def build_american_tree() -> PricingModel:
+    """The C++ version if it is installed, otherwise the Python one. Both give the same prices."""
+    try:
+        from vol_surface.data_access.native_binomial_tree import NativeBinomialTree
+    except ImportError:
+        return BinomialTree()
+    return NativeBinomialTree()
+
+
 def build_pricing_view() -> PricingView:
     black_scholes = BlackScholes()
     models: dict[str, PricingModel] = {
         "Black-Scholes": black_scholes,
         "Monte Carlo": MonteCarlo(),
-        "American tree": BinomialTree(),
+        "American tree": build_american_tree(),
     }
     view_model = ViewModel(PriceOptionState())
     interactor = PriceOptionInteractor(
