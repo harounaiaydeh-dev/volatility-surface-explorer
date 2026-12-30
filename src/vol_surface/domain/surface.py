@@ -36,3 +36,14 @@ class VolatilitySurface:
         ):
             if not np.all(np.diff(axis) > 0):
                 raise ValueError(f"{name} must be increasing")
+
+    def term_structure(self, log_moneyness: float) -> list[tuple[float, float]]:
+        """Years and volatility along the grid column nearest to `log_moneyness`, without gaps."""
+        column = int(np.argmin(np.abs(self.log_moneyness - log_moneyness)))
+        return [
+            (float(years), float(volatility))
+            for years, volatility in zip(
+                self.times_to_expiry, self.volatilities[:, column], strict=True
+            )
+            if not np.isnan(volatility)
+        ]

@@ -18,6 +18,7 @@ from vol_surface.use_cases.check_arbitrage.interactor import CheckArbitrageInter
 from vol_surface.use_cases.check_arbitrage.output_boundary import CheckArbitrageOutputBoundary
 from vol_surface.use_cases.check_arbitrage.output_data import (
     CheckArbitrageOutputData,
+    PriceOutputData,
     TradeOutputData,
 )
 from vol_surface.use_cases.filtered_chain import FilteredChainLoader, LoadProblem
@@ -128,7 +129,14 @@ def test_reports_trades_from_every_check_in_order_of_expiry() -> None:
         buy_strikes=(100,),
         sell_strike=110,
         profit=pytest.approx(1.98),
+        prices=(PriceOutputData(100, 4.99, 5.01), PriceOutputData(110, 6.99, 7.01)),
     )
+
+
+def test_calls_and_puts_are_not_mixed() -> None:
+    put = OptionQuote(OptionContract(105, 300 / 365, OptionType.PUT), expiry(300), 8, 9, 0, 50)
+    (trade,) = check([quote(300, 110, 7), put, quote(300, 100, 5), quote(200, 90, 20)]).trades
+    assert [price.strike for price in trade.prices] == [100, 110]
 
 
 def test_quotes_the_filters_reject_are_not_checked() -> None:
@@ -146,6 +154,9 @@ def test_reports_total_variance_that_falls_on_the_surface() -> None:
     assert violation.far_years == pytest.approx(200 / 365)
     assert violation.near_volatility == pytest.approx(0.5, abs=0.01)
     assert violation.far_volatility == pytest.approx(0.2, abs=0.01)
+    term = dict(violation.term)
+    assert term[violation.near_years] == violation.near_volatility
+    assert term[violation.far_years] == violation.far_volatility
 
 
 def test_prices_are_still_checked_when_there_is_no_surface() -> None:

@@ -5,6 +5,7 @@ from datetime import datetime
 
 from vol_surface.domain.arbitrage.arbitrage_check import ArbitrageCheck
 from vol_surface.domain.arbitrage.calendar_spread import CalendarCheck
+from vol_surface.domain.arbitrage.pairs import by_expiry_and_type
 from vol_surface.domain.option import OptionQuote
 from vol_surface.use_cases.check_arbitrage.input_boundary import CheckArbitrageInputBoundary
 from vol_surface.use_cases.check_arbitrage.input_data import CheckArbitrageInputData
@@ -12,6 +13,7 @@ from vol_surface.use_cases.check_arbitrage.output_boundary import CheckArbitrage
 from vol_surface.use_cases.check_arbitrage.output_data import (
     CalendarOutputData,
     CheckArbitrageOutputData,
+    PriceOutputData,
     TradeOutputData,
 )
 from vol_surface.use_cases.filtered_chain import (
@@ -62,6 +64,12 @@ class CheckArbitrageInteractor(CheckArbitrageInputBoundary):
         )
 
     def _check_quotes(self, quotes: Sequence[OptionQuote]) -> tuple[TradeOutputData, ...]:
+        prices = {
+            (group[0].expiry, option_type): tuple(
+                PriceOutputData(quote.contract.strike, quote.bid, quote.ask) for quote in group
+            )
+            for option_type, group in by_expiry_and_type(quotes)
+        }
         trades = [
             TradeOutputData(
                 problem=check.problem,
@@ -70,6 +78,7 @@ class CheckArbitrageInteractor(CheckArbitrageInputBoundary):
                 buy_strikes=violation.buy_strikes,
                 sell_strike=violation.sell_strike,
                 profit=violation.profit,
+                prices=prices[violation.expiry, violation.option_type],
             )
             for check in self._quote_checks
             for violation in check.find(quotes)
@@ -87,6 +96,7 @@ class CheckArbitrageInteractor(CheckArbitrageInputBoundary):
                 far_years=violation.far_years,
                 near_volatility=violation.near_volatility,
                 far_volatility=violation.far_volatility,
+                term=tuple(surface.term_structure(violation.log_moneyness)),
             )
             for violation in self._calendar_check.find(surface)
         )

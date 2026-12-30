@@ -10,13 +10,34 @@ from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.check_arbitrage.output_data import (
     CalendarOutputData,
     CheckArbitrageOutputData,
+    PriceOutputData,
     TradeOutputData,
 )
 from vol_surface.use_cases.filtered_chain import LoadProblem
 
-PAIR = TradeOutputData("priced too high", date(2030, 1, 18), "call", (1100,), 1112.5, 1.984)
-BLEND = TradeOutputData("priced too high", date(2030, 1, 18), "put", (100, 110), 105, 1)
-DIP = CalendarOutputData(0.0953, 0.25, 0.5, 0.4, 0.2)
+PAIR = TradeOutputData(
+    "priced too high",
+    date(2030, 1, 18),
+    "call",
+    (1100,),
+    1112.5,
+    1.984,
+    (
+        PriceOutputData(1090, 60, 61),
+        PriceOutputData(1100, 50, 51),
+        PriceOutputData(1112.5, 52.984, 54),
+    ),
+)
+BLEND = TradeOutputData(
+    "priced too high",
+    date(2030, 1, 18),
+    "put",
+    (100, 110),
+    105,
+    1,
+    (PriceOutputData(100, 3, 4), PriceOutputData(105, 8, 9), PriceOutputData(110, 9, 10)),
+)
+DIP = CalendarOutputData(0.0953, 0.25, 0.5, 0.4, 0.2, ((0.25, 0.4), (0.5, 0.2), (1.0, 0.3)))
 CLEAN = CheckArbitrageOutputData(
     ticker="ABC",
     spot=100,
