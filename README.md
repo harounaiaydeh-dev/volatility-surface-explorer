@@ -160,6 +160,8 @@ volatility-surface-explorer/
       bindings.cpp              Makes it callable from Python
     CMakeLists.txt
     pyproject.toml
+  benchmarks/
+    binomial_tree.py            Times NumPy against C++
   tests/                        Mirrors src/ and native/
   docs/images/                  Screenshots for this file
   pyproject.toml
@@ -225,6 +227,31 @@ The first three compare quotes of the same type and expiry, buying at the ask an
 - The filters judge each quote alone, so a stale price that is still possible in theory can pass and leave a spike.
 - Arbitrage profits leave out commissions, and free quotes may be out of date, so a finding usually means a bad price and not free money.
 
+## Benchmark: NumPy against C++
+
+How long it takes to price one American put on a binomial tree:
+
+![C++ is faster at every size, but its lead shrinks as the tree grows](docs/images/benchmark.png)
+
+| Steps | NumPy | C++ | Speedup |
+|------:|------:|----:|--------:|
+| 100 | 0.553 ms | 0.012 ms | 46x |
+| 500 | 2.17 ms | 0.0552 ms | 39x |
+| 1,000 | 4.72 ms | 0.196 ms | 24x |
+| 5,000 | 43.8 ms | 5.85 ms | 7x |
+
+The app uses 500 steps, so there the C++ version is about 39 times faster.
+
+**Why the lead shrinks:** the tree is worked out one step at a time, and Python spends a few microseconds giving NumPy each instruction, however little there is to calculate. C++ has no such delay. In a bigger tree each instruction covers more numbers, so the delay matters less, and the calculation itself was already running in compiled code.
+
+**How it was measured:** each time is the middle of 200 runs, on one thread. The two versions took turns, and had to agree on the price to within 0.00000001 before anything was timed. The computer was a Linux cloud machine with an Intel Xeon at 2.30 GHz, running Python 3.13.18 and NumPy 2.5.5. The C++ was built with GCC 13.3.0 at `-O3`, with no settings specific to that processor. From 500 steps up, repeated runs gave nearly the same speedups. At 100 steps they ranged from 46x to 64x.
+
+To measure your own computer, install the C++ package as described in [setup](#setup), then run:
+
+```bash
+python benchmarks/binomial_tree.py
+```
+
 ## Tech stack
 
 | Purpose | Tool |
@@ -235,6 +262,7 @@ The first three compare quotes of the same type and expiry, buying at the ask an
 | Numerics | NumPy, SciPy |
 | Market data | yfinance (unofficial, so it sits behind a gateway and can be replaced) |
 | Local cache | SQLite |
+| Optional C++ code | C++17, pybind11, CMake |
 | Tests | pytest |
 | Code quality | Ruff, mypy |
 
