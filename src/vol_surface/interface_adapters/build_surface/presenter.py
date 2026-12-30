@@ -14,6 +14,7 @@ from vol_surface.interface_adapters.chain_text import (
     Fact,
     describe_age,
     describe_left_out,
+    format_date,
     market_facts,
     usage_fact,
 )
@@ -32,7 +33,7 @@ def _quotes_used(usage: QuoteUsage) -> Fact:
 
 
 def _smile(smile: SmileOutputData) -> SmileState:
-    label = smile.expiry.isoformat()
+    label = format_date(smile.expiry)
     outlook = None
     volatility_text = range_text = (
         f"The strikes for {label} are all on one side of the forward price, "

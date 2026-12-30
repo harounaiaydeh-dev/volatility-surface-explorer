@@ -21,12 +21,27 @@ _SMALLEST_FIGURE = 13
 
 
 def _numbers(text: str) -> list[str]:
-    return _NUMBER.findall(_DATE.sub(" ", text))
+    """Leaves out those that are part of a date."""
+    return _NUMBER.findall(_DATE_IN_WORDS.sub(" ", _DATE.sub(" ", text)))
+
+
+def _dates(text: str) -> list[tuple[int, int, int]]:
+    """The complete dates, as year, month and day."""
+    written = [(int(y), int(m), int(d)) for y, m, d in _DATE.findall(text)]
+    for date in _DATE_IN_WORDS.finditer(text):
+        day, year = date["day"] or date["day_after"], date["year"]
+        if day and year:
+            written.append((int(year), _month(date), int(day)))
+    return written
+
+
+def _month(date: re.Match[str]) -> int:
+    return _MONTHS.index(date["month"][:3].lower()) + 1
 
 
 def _is_known(date: re.Match[str], known: Sequence[tuple[int, int, int]]) -> bool:
     """Whether the parts of the date that were written down match one of the known dates."""
-    month = _MONTHS.index(date["month"][:3].lower()) + 1
+    month = _month(date)
     day, year = date["day"] or date["day_after"], date["year"]
     if not (day or year):
         return True  # only a month, or the word "May"
@@ -47,10 +62,11 @@ def unknown_figures(answer: str, sources: str) -> tuple[str, ...]:
 
     A language model can make up a figure that looks right, so the user has to be told.
     """
-    dates = [(int(y), int(m), int(d)) for y, m, d in _DATE.findall(sources)]
-    unknown = [date[0] for date in _DATE.finditer(answer) if date[0] not in sources]
+    dates = _dates(sources)
+    unknown = [
+        date[0] for date in _DATE.finditer(answer) if tuple(map(int, date.groups())) not in dates
+    ]
     unknown += [date[0] for date in _DATE_IN_WORDS.finditer(answer) if not _is_known(date, dates)]
-    answer = _DATE_IN_WORDS.sub(" ", answer)
     known = [_value(number) for number in _numbers(sources)]
     known += [year for year, _, _ in dates]  # which can be mentioned by itself
     for number in _numbers(answer):

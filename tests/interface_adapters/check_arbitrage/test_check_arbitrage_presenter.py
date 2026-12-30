@@ -91,7 +91,7 @@ def test_describes_each_kind_of_finding() -> None:
 
 def test_charts_the_price_that_is_too_high() -> None:
     pair, blend = present(replace(CLEAN, trades=(PAIR, BLEND))).findings
-    assert (pair.title, pair.summary) == ("Priced too high", "2030-01-18, 1.98 per share")
+    assert (pair.title, pair.summary) == ("Priced too high", "18 Jan 2030, 1.98 per share")
     assert "at most 51.00, but its bid is 52.98" in pair.explanation
     assert pair.chart == PriceChart(
         strikes=(1090, 1100, 1112.5),

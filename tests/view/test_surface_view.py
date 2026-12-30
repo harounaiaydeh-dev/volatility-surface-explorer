@@ -3,7 +3,7 @@
 import math
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import date
+from datetime import datetime
 
 import numpy as np
 import pytest
@@ -66,7 +66,7 @@ def test_selecting_an_expiry_shows_its_smile(view: SurfaceView) -> None:
     first = view.smile.curve.getData()
     view.expiry.setCurrentIndex(3)
     strikes, volatilities = view.smile.curve.getData()
-    assert date.fromisoformat(view.expiry.currentText()) > now().date()
+    assert datetime.strptime(view.expiry.currentText(), "%d %b %Y").date() > now().date()
     assert len(strikes) >= 3
     assert list(volatilities) != list(first[1])
 

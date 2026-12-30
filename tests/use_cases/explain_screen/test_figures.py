@@ -3,8 +3,10 @@ import pytest
 from vol_surface.use_cases.explain_screen.figures import unknown_figures
 
 SCREEN = "Spot price: 1,234.50. Volatility 21.83%. Theta -0.0176. Expiry 2027-12-30, strike 100."
+SCREENS = [SCREEN, SCREEN.replace("2027-12-30", "30 Dec 2027")]
 
 
+@pytest.mark.parametrize("screen", SCREENS)
 @pytest.mark.parametrize(
     "answer",
     [
@@ -20,10 +22,11 @@ SCREEN = "Spot price: 1,234.50. Volatility 21.83%. Theta -0.0176. Expiry 2027-12
         "",
     ],
 )
-def test_accepts_figures_from_the_screen(answer: str) -> None:
-    assert unknown_figures(answer, SCREEN) == ()
+def test_accepts_figures_from_the_screen(answer: str, screen: str) -> None:
+    assert unknown_figures(answer, screen) == ()
 
 
+@pytest.mark.parametrize("screen", SCREENS)
 @pytest.mark.parametrize(
     ("answer", "unknown"),
     [
@@ -33,8 +36,9 @@ def test_accepts_figures_from_the_screen(answer: str) -> None:
         ("By 2028-01-15 it is over.", ("2028-01-15",)),
         ("By January 15, 2028 it is over.", ("January 15, 2028",)),
         ("By 29 December or in 2029.", ("29 December", "2029")),
+        ("It takes 30 days.", ("30",)),  # which is only there as part of a date
         ("In December 150.50 is likely.", ("150.50",)),
     ],
 )
-def test_reports_the_others_once(answer: str, unknown: tuple[str, ...]) -> None:
-    assert unknown_figures(answer, SCREEN) == unknown
+def test_reports_the_others_once(answer: str, unknown: tuple[str, ...], screen: str) -> None:
+    assert unknown_figures(answer, screen) == unknown

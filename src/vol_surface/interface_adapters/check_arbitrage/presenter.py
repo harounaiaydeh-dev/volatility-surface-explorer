@@ -7,6 +7,7 @@ from vol_surface.interface_adapters.chain_text import (
     MARKET_CLOSED_HINT,
     Fact,
     describe_age,
+    format_date,
     market_facts,
 )
 from vol_surface.interface_adapters.check_arbitrage.state import (
@@ -60,7 +61,7 @@ def _trade_finding(trade: TradeOutputData) -> FindingState:
     bid = bids[trade.sell_strike]
     return FindingState(
         title=_capitalise(trade.problem),
-        summary=f"{trade.expiry.isoformat()}, {trade.profit:,.2f} per share",
+        summary=f"{format_date(trade.expiry)}, {trade.profit:,.2f} per share",
         explanation=(
             f"{_action(trade)}. Going by what you buy, the {_strike(trade.sell_strike)} "
             f"{trade.option_type} should sell for at most {bid - trade.profit:,.2f}, "

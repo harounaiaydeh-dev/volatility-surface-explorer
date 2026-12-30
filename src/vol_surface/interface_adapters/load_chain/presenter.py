@@ -9,6 +9,7 @@ from vol_surface.interface_adapters.chain_text import (
     MARKET_CLOSED_HINT,
     describe_age,
     describe_left_out,
+    format_date,
     market_facts,
     usage_fact,
 )
@@ -59,7 +60,7 @@ def _by_expiry(quotes: Iterable[QuoteOutputData]) -> tuple[ExpiryState, ...]:
         grouped[quote.expiry][quote.strike][quote.option_type] = quote
     return tuple(
         ExpiryState(
-            label=expiry.isoformat(),
+            label=format_date(expiry),
             strikes=tuple(
                 StrikeState(strike, _quote_state(pair.get("call")), _quote_state(pair.get("put")))
                 for strike, pair in sorted(strikes.items())

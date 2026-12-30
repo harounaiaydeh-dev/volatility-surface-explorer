@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
 from vol_surface.use_cases.filtered_chain import LoadProblem
 
@@ -25,6 +25,11 @@ LOAD_MESSAGES = {
     ),
 }
 MARKET_CLOSED_HINT = "Bids and asks are often missing while the market is closed."
+
+
+def format_date(day: date) -> str:
+    """Such as "30 Dec 2027". Tables keep 2027-12-30, because they sort by the text."""
+    return f"{day.day} {day:%b %Y}"
 
 
 def _age(age: timedelta) -> str:

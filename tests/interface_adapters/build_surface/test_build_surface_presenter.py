@@ -57,14 +57,14 @@ def test_formats_a_surface_in_percentages() -> None:
     # Log-moneyness is ln(K / F), so the strike is F * e^m.
     assert state.surface.strikes[1] == pytest.approx((60 * math.exp(-0.1), 60 * math.exp(0.1)))
     smile = state.smiles[0]
-    assert (smile.label, smile.years, smile.volatilities) == ("2030-01-18", 0.5, (25, 50))
+    assert (smile.label, smile.years, smile.volatilities) == ("18 Jan 2030", 0.5, (25, 50))
     assert smile.log_moneyness == pytest.approx((math.log(0.9), math.log(1.1)))
 
 
 def test_puts_the_outlook_into_words() -> None:
     (smile,) = present(replace(SMILE, outlook=OutlookOutputData(0.375, 38.123, 64.5))).smiles
     assert smile.outlook == OutlookState(37.5, 38.123, 64.5)
-    assert "2030-01-18 imply a volatility of 37.5%" in smile.volatility_text
+    assert "18 Jan 2030 imply a volatility of 37.5%" in smile.volatility_text
     assert "between 38.12 and 64.50" in smile.range_text
 
 

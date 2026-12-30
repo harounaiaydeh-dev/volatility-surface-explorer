@@ -52,7 +52,7 @@ def test_formats_a_chain() -> None:
         spot=1234.5,
         expiries=(
             ExpiryState(
-                "2030-01-18",
+                "18 Jan 2030",
                 (
                     StrikeState(
                         1200,
@@ -74,7 +74,7 @@ def test_groups_quotes_by_expiry_and_strike() -> None:
         QuoteOutputData(near, 110, "call", 1, 2, 9, 10),
     )
     expiries = present(replace(OUTPUT, quotes=quotes)).expiries
-    assert [expiry.label for expiry in expiries] == ["2030-01-18", "2030-02-15"]
+    assert [expiry.label for expiry in expiries] == ["18 Jan 2030", "15 Feb 2030"]
     first, second = expiries[0].strikes
     assert (first.strike, first.call) == (100, None)
     assert first.put is not None and first.put.open_interest == 8
