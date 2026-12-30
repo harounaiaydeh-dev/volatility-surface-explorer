@@ -86,6 +86,7 @@ volatility-surface-explorer/
                                 PriceEstimate
         black_scholes.py
         monte_carlo.py
+        binomial_tree.py        Handles early exercise
         bounds.py               No-arbitrage price bounds
       solvers/
         volatility_solver.py    VolatilitySolver (interface)

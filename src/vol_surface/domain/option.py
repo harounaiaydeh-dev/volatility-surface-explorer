@@ -14,7 +14,7 @@ class OptionType(Enum):
 
 @dataclass(frozen=True, slots=True)
 class OptionContract:
-    """A European option. `time_to_expiry` is in years."""
+    """`time_to_expiry` is in years. Whether it can be exercised early is up to the model."""
 
     strike: float
     time_to_expiry: float
