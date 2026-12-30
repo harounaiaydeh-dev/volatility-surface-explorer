@@ -8,7 +8,7 @@ A desktop app that prices options, solves for the volatility the market is imply
 
 ## What it does
 
-Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes with a Monte Carlo simulation and shows the Greeks, and an arbitrage screen lists prices that contradict each other.
+Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes, a Monte Carlo simulation and a binomial tree for American options, and shows the Greeks. Finally, an arbitrage screen lists prices that contradict each other.
 
 The app is for learning and analysis. It does not place trades or give investment advice.
 
@@ -25,7 +25,7 @@ The screenshots show the built-in demo data.
 ## Use cases
 
 ### UC1: Price an option
-- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error, and show Black-Scholes Greeks, labelled as such. Rates and volatility are entered as percentages.
+- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error. Monte Carlo and the American tree show Black-Scholes Greeks, labelled as such. Rates and volatility are entered as percentages.
 - **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
 
 ### UC2: Load an options chain
@@ -33,8 +33,8 @@ The screenshots show the built-in demo data.
 - **Error cases:** Unknown ticker; a ticker with no listed options; no connection (saved data is used if available, and the user is told how old it is).
 
 ### UC3: Solve for implied volatility
-- **Main flow:** Given an option's market price, the app finds the volatility that makes the model price match it.
-- **Error cases:** A price outside the no-arbitrage bounds, which has no solution; a solver that does not converge. Either way the option is skipped and reported, never plotted as a guess.
+- **Main flow:** Given an option's market price, the app finds the volatility that makes the model price match it. Options are treated as American.
+- **Error cases:** A price outside the no-arbitrage bounds, or equal to what exercising the option now would pay, which has no single solution; a solver that does not converge. Either way the option is skipped and reported, never plotted as a guess.
 
 ### UC4: View the volatility surface
 - **Main flow:** The app interpolates the solved volatilities onto a grid and draws a surface the user can rotate and zoom. Selecting an expiry shows its volatility smile in 2D and marks it on the surface. Hovering over either chart reads its values.
@@ -175,7 +175,7 @@ Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `Outp
 | Principle | How it applies |
 |-----------|----------------|
 | **Single Responsibility** | Pricing, solving, filtering and drawing are separate classes. `SurfaceView` draws a surface and does not calculate one. |
-| **Open/Closed** | A binomial tree model is added by writing a new `PricingModel`, without editing the interactors. New filters and arbitrage checks on quotes work the same way. |
+| **Open/Closed** | The binomial tree was added by writing a new `PricingModel`, without editing the interactors. Its C++ version was added the same way. New filters and arbitrage checks on quotes work the same way. |
 | **Liskov Substitution** | Every `OptionsChainGateway` returns the same types and raises the same errors, so `DemoGateway` can stand in for the live one. Shared contract tests check this. |
 | **Interface Segregation** | `PricingModel` only prices. Greeks sit behind a separate `GreeksCalculator`, so a model without them is not forced to fake them. |
 | **Dependency Inversion** | Interactors receive interfaces through their constructors. Only `app/main.py` knows the concrete classes. |
@@ -203,7 +203,32 @@ Put  = K * e^(-rT) * N(-d2) - S * e^(-qT) * N(-d1)
 S_T = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z),   Z ~ N(0, 1)
 ```
 
-**Implied volatility** is the `sigma` that solves `ModelPrice(sigma) = MarketPrice`. Newton's method is fast because vega is its derivative, but it becomes unstable when vega is close to zero. The solver then falls back to bisection, which is slower but reliable once the root is bracketed.
+**The binomial tree** handles **American** options, which can be exercised early. It splits the time to expiry into steps of length `dt`, in which the price moves either up or down:
+
+```
+up   = exp((r - q - sigma^2 / 2) * dt + sigma * sqrt(dt))
+down = exp((r - q - sigma^2 / 2) * dt - sigma * sqrt(dt))
+p    = (exp((r - q) * dt) - down) / (up - down)
+
+Value = max(exercising now, e^(-r * dt) * (p * Value_up + (1 - p) * Value_down))
+```
+
+At expiry the value is the payoff, and the last line is then worked backwards to today. Without the choice to exercise, the tree agrees with Black-Scholes. The better known version of the tree leaves the drift out of `up` and `down`, but at very low volatility its `p` is no longer between 0 and 1, and a solver does try volatilities that low.
+
+**Implied volatility** is the `sigma` that solves `ModelPrice(sigma) = MarketPrice`. The surface treats options as American, so it solves with the binomial tree and bisection, which needs only prices. For European options there is a faster solver. Newton's method uses vega, which Black-Scholes provides, and falls back to bisection where vega is close to zero and Newton becomes unstable.
+
+Some American prices have no single answer. A put with a strike of 150 on a stock at 100 is worth exactly 50 at many low volatilities, because exercising it at once is best at all of them. The solver reports such prices instead of guessing.
+
+**What ignoring early exercise would do:** the table prices American puts at a true volatility of 20% (`S = 100, r = 4%, q = 1%`), then solves for the volatility with each model:
+
+| Put | European model | American model |
+|-----|---------------:|---------------:|
+| Strike 100, 6 months | 20.49% | 19.99% |
+| Strike 100, 1 year | 20.80% | 19.98% |
+| Strike 100, 2 years | 21.35% | 19.98% |
+| Strike 80, 2 years | 20.39% | 20.01% |
+
+The European model does not know about the right to exercise early, so it explains the extra value with volatility that is not there. The error is largest close to the current price and for late expiries. Out-of-the-money calls hardly change, because with a dividend this small there is little to gain from exercising them early.
 
 **Surface:** volatilities are placed on a grid of log-moneyness, `ln(K/F)` with `F = S * e^((r - q)T)`, and time to expiry. Interpolation across expiries uses total variance, `sigma^2 * T`. The surface is not extended beyond the strikes the market quotes, so its edges are uneven.
 
@@ -219,7 +244,9 @@ S_T = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z),   Z ~ N(0, 1)
 The first three compare quotes of the same type and expiry, buying at the ask and selling at the bid, so they only report trades the quotes would allow. The calendar check reads the surface, which is built from mid prices, so its findings are warning signs and not trades.
 
 ### Assumptions and limits
-- Black-Scholes prices **European** options, but US single-stock options are **American** and can be exercised early. The surface uses out-of-the-money options, where the early exercise premium is usually smaller. A binomial tree model is planned to handle it properly.
+- The surface treats every option as **American**, which is right for US single stocks. Options on some indices are **European**, so their volatilities would come out slightly too low.
+- The Greeks are always those of a European option, even beside an American price.
+- The surface uses a tree with 200 steps, which puts its volatilities within about 0.05 percentage points of a much finer tree.
 - Interest rate and dividend yield are treated as constant.
 - Free market data may be delayed or stale, which is why quotes are filtered before solving.
 - The interpolated surface is not guaranteed to be arbitrage-free.
@@ -240,7 +267,7 @@ How long it takes to price one American put on a binomial tree:
 | 1,000 | 4.72 ms | 0.196 ms | 24x |
 | 5,000 | 43.8 ms | 5.85 ms | 7x |
 
-The app uses 500 steps, so there the C++ version is about 39 times faster.
+The pricing screen uses 500 steps, so there the C++ version is about 39 times faster.
 
 **Why the lead shrinks:** the tree is worked out one step at a time, and Python spends a few microseconds giving NumPy each instruction, however little there is to calculate. C++ has no such delay. In a bigger tree each instruction covers more numbers, so the delay matters less, and the calculation itself was already running in compiled code.
 
@@ -291,7 +318,7 @@ Demo mode has one made-up ticker, `DEMO`, with one overpriced call for the arbit
 
 ### Faster American prices (optional)
 
-The pricing screen prices American options on a binomial tree, which is written in both Python and C++. The app works without the C++ version and uses it if it is installed. Building it needs a C++ compiler:
+American options are priced on a binomial tree, which is written in both Python and C++. The app works without the C++ version and uses it if it is installed. Both give the same results, but a surface needs about 20 prices for each option. On the computer used for the [benchmark](#benchmark-numpy-against-c), solving 750 options took 0.2 seconds with C++ and 17 seconds without. Building it needs a C++ compiler:
 
 - **macOS:** `xcode-select --install`
 - **Windows:** Visual Studio Build Tools, with "Desktop development with C++"
@@ -317,9 +344,10 @@ mypy src
 
 - **Known value:** with `S = 100, K = 100, r = 5%, q = 0, sigma = 20%, T = 1`, the call is about `10.4506` and the put about `5.5735`.
 - **Put-call parity:** `Call - Put = S * e^(-qT) - K * e^(-rT)` holds across many inputs.
+- **Binomial tree:** without early exercise it matches Black-Scholes. A call without dividends gains nothing from early exercise, and a put with a very long expiry approaches the known price of one that never expires.
 - **Greeks:** formulas match finite-difference estimates.
 - **Monte Carlo:** with a fixed seed, the price lands within three standard errors of Black-Scholes.
-- **Implied volatility round trip:** price an option at a known volatility, solve it back, and recover the same number.
+- **Implied volatility round trip:** price an option at a known volatility, solve it back, and recover the same number. Checked for European and American options.
 - **Solver fallback:** very low vega cases reach bisection and still converge.
 - **Arbitrage checks:** fair prices give no findings, and a price moved out of line gives the expected trade and profit.
 - **C++ against Python:** both trees give the same price to nine decimal places, from almost no volatility to 2,000%. These tests are skipped if the C++ package is not installed.
@@ -337,9 +365,9 @@ mypy src
 - [x] **Milestone 6, arbitrage checks:** strike order, spread width, butterflies, calendar, screen
 
 ### Stretch goals
-1. Binomial tree model for American options
+1. **Done:** binomial tree model for American options, in Python and C++
 2. Monte Carlo variance reduction, with the improvement measured
-3. C++ Monte Carlo engine, with a benchmark against NumPy
+3. C++ Monte Carlo engine that uses several threads. With one thread there is little to gain, because NumPy already runs the whole simulation as one batch in compiled code. That is why the tree was moved to C++ first.
 4. SVI fit for a smoother surface
 
 ## Author
