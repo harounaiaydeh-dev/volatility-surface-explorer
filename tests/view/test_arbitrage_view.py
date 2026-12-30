@@ -83,6 +83,14 @@ def test_charts_each_problem_when_it_is_chosen(view: ArbitrageView) -> None:
         assert low < chart.limit < chart.sell[1] < high
 
 
+def test_problems_stay_readable_in_a_narrow_window(view: ArbitrageView) -> None:
+    check(view, "demo")
+    wide = view.findings.sizeHintForRow(0)
+    view.findings.setFixedWidth(160)
+    QApplication.processEvents()
+    assert view.findings.visualItemRect(view.findings.item(0)).height() > wide
+
+
 def test_hovering_reads_the_prices_of_a_strike(view: ArbitrageView) -> None:
     check(view, "demo")
     assert "Strike 85.00" in hover(view.price_plot, 86)

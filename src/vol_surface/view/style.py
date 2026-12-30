@@ -25,6 +25,8 @@ PUTS = "#8f8cf0"
 BUY = "#4f93ee"  # so do these
 SELL = "#e07b39"
 
+ITEM_PADDING_X, ITEM_PADDING_Y = 12, 10  # of a list item, in pixels
+
 # Low to high volatility. One hue, so that height alone decides the colour.
 SURFACE_RAMP = ("#177564", "#1d8d79", "#27a68f", "#45c3aa", "#84dac7", "#c2efe4")
 
@@ -145,7 +147,7 @@ QListWidget {{ background: transparent; border: none; outline: none; }}
 QListWidget::item {{
     border: 1px solid transparent;
     border-radius: 8px;
-    padding: 10px 12px;
+    padding: {ITEM_PADDING_Y}px {ITEM_PADDING_X}px;
     color: {MUTED};
 }}
 QListWidget::item:hover {{ color: {TEXT}; }}

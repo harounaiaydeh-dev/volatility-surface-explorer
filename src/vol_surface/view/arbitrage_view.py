@@ -1,11 +1,10 @@
 """The arbitrage screen: prices that contradict each other, as charts or as a table."""
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QListWidget,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -25,6 +24,7 @@ from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.text_table import TextTable
 from vol_surface.view.ticker_bar import TickerBar
+from vol_surface.view.wrapped_list import WrappedList
 
 FITTED_COLUMNS = ("Expiry", "Details", "Profit per share")  # the other one gets what is left
 
@@ -46,9 +46,7 @@ class ArbitrageView(QWidget):
         self.header = ResultHeader("Enter a ticker to check its prices for arbitrage.")
         self.bar.started.connect(self.header.hide_hint)
         self._state = view_model.state
-        self.findings = QListWidget()
-        self.findings.setWordWrap(True)
-        self.findings.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.findings = WrappedList()
         self.findings.currentRowChanged.connect(self._explain)
         self.price_plot, self.move_plot = PricePlot(), MovePlot()
         self.explanation = QLabel()
@@ -89,7 +87,7 @@ class ArbitrageView(QWidget):
         problems.body.addWidget(self.findings, 1)
         reason = Card("What is wrong")
         self._plots = QStackedWidget()
-        self._plots.setStyleSheet("background: transparent;")
+        self._plots.setStyleSheet("QStackedWidget { background: transparent; }")
         self._plots.addWidget(self.price_plot)
         self._plots.addWidget(self.move_plot)
         reason.body.addWidget(self._plots, 1)

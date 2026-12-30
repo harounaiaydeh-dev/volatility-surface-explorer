@@ -146,6 +146,7 @@ volatility-surface-explorer/
       smile_plot.py             2D smile chart
       chain_plot.py             Calls and puts by strike
       finding_plots.py          Why an arbitrage finding is a problem
+      wrapped_list.py           List whose items can span several lines
       hover_plot.py             What the 2D charts share
       expiry_picker.py          List of expiry dates
       readout.py                Label that follows the mouse over a chart
