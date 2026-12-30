@@ -25,7 +25,7 @@ The screenshots show the built-in demo data.
 ## Use cases
 
 ### UC1: Price an option
-- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error. Monte Carlo and the American tree show Black-Scholes Greeks, labelled as such. Rates and volatility are entered as percentages.
+- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error. Each model calculates its own Greeks. Rates and volatility are entered as percentages.
 - **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
 
 ### UC2: Load an options chain
@@ -87,6 +87,7 @@ volatility-surface-explorer/
         black_scholes.py
         monte_carlo.py
         binomial_tree.py        Handles early exercise
+        tree_greeks.py          Greeks from a tree's prices
         bounds.py               No-arbitrage price bounds
       solvers/
         volatility_solver.py    VolatilitySolver (interface)
@@ -177,7 +178,7 @@ Each use case folder holds its `InputBoundary`, `InputData`, `Interactor`, `Outp
 | **Single Responsibility** | Pricing, solving, filtering and drawing are separate classes. `SurfaceView` draws a surface and does not calculate one. |
 | **Open/Closed** | The binomial tree was added by writing a new `PricingModel`, without editing the interactors. Its C++ version was added the same way. New filters and arbitrage checks on quotes work the same way. |
 | **Liskov Substitution** | Every `OptionsChainGateway` returns the same types and raises the same errors, so `DemoGateway` can stand in for the live one. Shared contract tests check this. |
-| **Interface Segregation** | `PricingModel` only prices. Greeks sit behind a separate `GreeksCalculator`, so a model without them is not forced to fake them. |
+| **Interface Segregation** | `PricingModel` only prices. Greeks sit behind a separate `GreeksCalculator`, so the tree is not forced to provide them. `TreeGreeks` works them out from its prices. |
 | **Dependency Inversion** | Interactors receive interfaces through their constructors. Only `app/main.py` knows the concrete classes. |
 
 ### Design patterns
@@ -215,6 +216,8 @@ Value = max(exercising now, e^(-r * dt) * (p * Value_up + (1 - p) * Value_down))
 
 At expiry the value is the payoff, and the last line is then worked backwards to today. Without the choice to exercise, the tree agrees with Black-Scholes. The better known version of the tree leaves the drift out of `up` and `down`, but at very low volatility its `p` is no longer between 0 and 1, and a solver does try volatilities that low.
 
+**Greeks** differ between the models. Black-Scholes has formulas for them. Monte Carlo averages how much each simulated payoff reacts. The tree is priced again with slightly different inputs. For American puts the difference matters. With `S = 100, K = 120, r = 5%, q = 0, sigma = 20%, T = 1`, delta is -0.71 for a European put and -0.91 for an American one, which is close to being exercised and so moves almost one for one with the stock.
+
 **Implied volatility** is the `sigma` that solves `ModelPrice(sigma) = MarketPrice`. The surface treats options as American, so it solves with the binomial tree and bisection, which needs only prices. For European options there is a faster solver. Newton's method uses vega, which Black-Scholes provides, and falls back to bisection where vega is close to zero and Newton becomes unstable.
 
 Some American prices have no single answer. A put with a strike of 150 on a stock at 100 is worth exactly 50 at many low volatilities, because exercising it at once is best at all of them. The solver reports such prices instead of guessing.
@@ -245,7 +248,7 @@ The first three compare quotes of the same type and expiry, buying at the ask an
 
 ### Assumptions and limits
 - The surface treats every option as **American**, which is right for US single stocks. Options on some indices are **European**, so their volatilities would come out slightly too low.
-- The Greeks are always those of a European option, even beside an American price.
+- Monte Carlo Greeks are estimates, like its price, and change slightly each time.
 - The surface uses a tree with 200 steps, which puts its volatilities within about 0.05 percentage points of a much finer tree.
 - Interest rate and dividend yield are treated as constant.
 - Free market data may be delayed or stale, which is why quotes are filtered before solving.
@@ -345,7 +348,7 @@ mypy src
 - **Known value:** with `S = 100, K = 100, r = 5%, q = 0, sigma = 20%, T = 1`, the call is about `10.4506` and the put about `5.5735`.
 - **Put-call parity:** `Call - Put = S * e^(-qT) - K * e^(-rT)` holds across many inputs.
 - **Binomial tree:** without early exercise it matches Black-Scholes. A call without dividends gains nothing from early exercise, and a put with a very long expiry approaches the known price of one that never expires.
-- **Greeks:** formulas match finite-difference estimates.
+- **Greeks:** the Black-Scholes formulas match finite-difference estimates. Monte Carlo and the tree without early exercise match the formulas.
 - **Monte Carlo:** with a fixed seed, the price lands within three standard errors of Black-Scholes.
 - **Implied volatility round trip:** price an option at a known volatility, solve it back, and recover the same number. Checked for European and American options.
 - **Solver fallback:** very low vega cases reach bisection and still converge.
