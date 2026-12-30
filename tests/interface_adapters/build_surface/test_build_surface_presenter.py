@@ -68,6 +68,40 @@ def test_puts_the_outlook_into_words() -> None:
     assert "between 38.12 and 64.50" in smile.range_text
 
 
+@pytest.mark.parametrize(
+    ("volatilities", "title"),
+    [
+        ((0.30, 0.25, 0.22, 0.20, 0.19, 0.19), "Low strikes have the highest volatility"),
+        ((0.19, 0.19, 0.20, 0.22, 0.25, 0.30), "High strikes have the highest volatility"),
+        ((0.30, 0.20, 0.295), "The lowest and highest strikes have the most volatility"),
+        ((0.20, 0.30, 0.20), "Strikes in the middle have the highest volatility"),
+        ((0.200, 0.205, 0.201), "Volatility is much the same at every strike"),
+        ((0.30, 0.20), "Low strikes have the highest volatility"),
+    ],
+)
+def test_says_what_stands_out_about_a_smile(volatilities: tuple[float, ...], title: str) -> None:
+    strikes = tuple(range(40, 40 + len(volatilities)))
+    (smile,) = present(replace(SMILE, strikes=strikes, volatilities=volatilities)).smiles
+    assert smile.title == title
+
+
+@pytest.mark.parametrize(
+    ("volatilities", "title"),
+    [
+        ((0.2, 0.25), "Volatility is higher for later dates"),
+        ((0.25, 0.2), "Volatility is lower for later dates"),
+        ((0.2, 0.205), "Volatility hardly depends on the date"),
+        ((0.2, 0.3, 0.205), "Volatility goes up and down from date to date"),
+        ((0.2,), "There are too few dates to compare"),
+    ],
+)
+def test_says_how_volatility_changes_with_the_date(
+    volatilities: tuple[float, ...], title: str
+) -> None:
+    smiles = [replace(SMILE, outlook=OutlookOutputData(value, 40, 60)) for value in volatilities]
+    assert present(SMILE, *smiles).term_title == title
+
+
 def test_says_why_an_expiry_has_no_outlook() -> None:
     (smile,) = present(SMILE).smiles
     assert smile.outlook is None

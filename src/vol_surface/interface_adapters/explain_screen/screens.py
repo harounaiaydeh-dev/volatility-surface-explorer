@@ -168,7 +168,7 @@ end inside it about two times in three, so it ends outside one time in three."""
 def describe_surface(
     state: BuildSurfaceState, smile: SmileState | None, shown: str, compared: SmileState | None
 ) -> ScreenContext:
-    """`shown` is the chart beside the surface: "smile", "term" or "range"."""
+    """`shown` is the chart beside the surface: "smile" or "term"."""
     about = [_VOLATILITY]
     facts = _facts(state.facts)
     if smile is None:
@@ -189,22 +189,18 @@ def describe_surface(
             facts.append(_slope(one))
         if compared is not None:
             about.append(f"The blue line is {compared.label}, for comparison.")
-    elif shown == "term":
+    else:
         about.append("The chart on the right follows it from expiry to expiry.")
         about.append(_trend(state.smiles))
         facts.append("The chart on the right shows volatility by expiry")
-    else:
-        about.append(smile.range_text)
-        facts.append("The chart on the right shows the price range by expiry")
-    facts += [smile.volatility_text, smile.range_text]
-    if shown != "smile":
-        facts.append(_trend(state.smiles))
-        for one in _spread([one for one in state.smiles if one.outlook], 8):
-            assert one.outlook is not None
-            facts.append(
-                f"Expiry {one.label}: {one.outlook.volatility:.1f}% volatility at the forward "
-                f"price, price range {one.outlook.low:,.2f} to {one.outlook.high:,.2f}"
-            )
+    about.append(f"The chart at the bottom shows the price range. {smile.range_text}")
+    facts += [smile.volatility_text, smile.range_text, _trend(state.smiles)]
+    for one in _spread([one for one in state.smiles if one.outlook], 8):
+        assert one.outlook is not None
+        facts.append(
+            f"Expiry {one.label}: {one.outlook.volatility:.1f}% volatility at the forward "
+            f"price, price range {one.outlook.low:,.2f} to {one.outlook.high:,.2f}"
+        )
     return _context("Volatility surface", about, facts, _SURFACE_BACKGROUND)
 
 

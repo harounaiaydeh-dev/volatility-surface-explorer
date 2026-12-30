@@ -76,6 +76,7 @@ def smile(label: str, *volatilities: float, outlook: float | None = 20) -> Smile
         strikes=strikes,
         volatilities=volatilities,
         outlook=None if outlook is None else OutlookState(outlook, 80, 120),
+        title="",
         volatility_text=f"{label} volatility.",
         range_text=f"{label} range.",
     )
@@ -103,7 +104,7 @@ def test_term_says_which_way_volatility_goes() -> None:
 def test_range_and_comparison_are_described() -> None:
     first, second = smile("A", *range(30, 10, -1)), smile("B", 30, 20)
     state = BuildSurfaceState(facts=FACTS, smiles=(first, second))
-    assert "A range." in describe_surface(state, first, "range", None).about
+    assert "A range." in describe_surface(state, first, "term", None).about
     context = describe_surface(state, first, "smile", second)
     assert "blue line is B" in context.about
     points = [fact for fact in context.facts if fact.startswith("Expiry A, strike")]

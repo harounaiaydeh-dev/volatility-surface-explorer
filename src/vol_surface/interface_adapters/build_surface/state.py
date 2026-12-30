@@ -27,6 +27,7 @@ class OutlookState:
 @dataclass(frozen=True, slots=True)
 class SmileState:
     label: str
+    title: str  # what stands out about its volatilities
     years: float
     log_moneyness: tuple[float, ...]  # places the strikes on the surface
     strikes: tuple[float, ...]
@@ -47,3 +48,4 @@ class BuildSurfaceState:
     spot: float = 0.0
     surface: SurfaceState | None = None
     smiles: tuple[SmileState, ...] = ()
+    term_title: str = ""  # what stands out from one expiry to the next

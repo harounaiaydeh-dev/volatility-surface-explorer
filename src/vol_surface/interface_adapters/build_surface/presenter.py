@@ -1,6 +1,8 @@
 """Formats volatility surfaces for the surface screen."""
 
 import math
+from collections.abc import Sequence
+from statistics import fmean
 
 from vol_surface.interface_adapters.build_surface.state import (
     BuildSurfaceState,
@@ -32,6 +34,42 @@ def _quotes_used(usage: QuoteUsage) -> Fact:
     return usage_fact("Quotes used", usage.used, usage.left_out)
 
 
+_NOTABLE = 0.01  # a difference in volatility worth a mention
+
+
+def _by_thirds(volatilities: Sequence[float]) -> tuple[float, float, float]:
+    """The averages of the first third, the last third and those in between.
+
+    They say more than single points, any of which can come from an odd quote.
+    """
+    third = max(len(volatilities) // 3, 1)
+    first, last = fmean(volatilities[:third]), fmean(volatilities[-third:])
+    return first, fmean(volatilities[third:-third] or (first, last)), last
+
+
+def _smile_title(volatilities: Sequence[float]) -> str:
+    low, middle, high = _by_thirds(volatilities)
+    if max(low, middle, high) - min(low, middle, high) <= _NOTABLE:
+        return "Volatility is much the same at every strike"
+    if middle > max(low, high):
+        return "Strikes in the middle have the highest volatility"
+    if abs(low - high) <= _NOTABLE:
+        return "The lowest and highest strikes have the most volatility"
+    return f"{'Low' if low > high else 'High'} strikes have the highest volatility"
+
+
+def _term_title(smiles: Sequence[SmileOutputData]) -> str:
+    known = [smile.outlook.volatility for smile in smiles if smile.outlook]
+    if len(known) < 2:
+        return "There are too few dates to compare"
+    first, _, last = _by_thirds(known)
+    if abs(last - first) > _NOTABLE:
+        return f"Volatility is {'higher' if last > first else 'lower'} for later dates"
+    if max(known) - min(known) > _NOTABLE:
+        return "Volatility goes up and down from date to date"
+    return "Volatility hardly depends on the date"
+
+
 def _smile(smile: SmileOutputData) -> SmileState:
     label = format_date(smile.expiry)
     outlook = None
@@ -52,6 +90,7 @@ def _smile(smile: SmileOutputData) -> SmileState:
         )
     return SmileState(
         label=label,
+        title=_smile_title(smile.volatilities),
         years=smile.time_to_expiry,
         log_moneyness=tuple(math.log(strike / smile.forward) for strike in smile.strikes),
         strikes=smile.strikes,
@@ -95,6 +134,7 @@ class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
                     ),
                 ),
                 smiles=tuple(_smile(smile) for smile in output_data.smiles),
+                term_title=_term_title(output_data.smiles),
             )
         )
 
