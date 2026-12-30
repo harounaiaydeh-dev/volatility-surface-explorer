@@ -8,7 +8,7 @@ A desktop app that prices options, solves for the volatility the market is imply
 
 ## What it does
 
-Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes, a Monte Carlo simulation and a binomial tree for American options, and shows the Greeks. Finally, an arbitrage screen lists prices that contradict each other.
+Pick a ticker, and the app loads its options chain, removes unreliable quotes, solves for each option's implied volatility, and plots volatility against strike and expiry. A separate pricing screen compares Black-Scholes, a Monte Carlo simulation and a binomial tree for American options, and shows the Greeks. Finally, an arbitrage screen lists prices that contradict each other. Every screen can explain itself, and a language model on your own computer can answer questions about it.
 
 The app is for learning and analysis. It does not place trades or give investment advice.
 
@@ -27,6 +27,10 @@ The app is for learning and analysis. It does not place trades or give investmen
 ### Arbitrage checks
 
 ![Three problems caused by one overpriced call](docs/images/arbitrage.png)
+
+### Explanations
+
+![A question about the surface, answered beside it](docs/images/explain.png)
 
 The screenshots show the built-in demo data.
 
@@ -51,6 +55,10 @@ The screenshots show the built-in demo data.
 ### UC5: Check for arbitrage
 - **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. It lists each one with the options involved and, where there is a trade, its profit per share. Choosing one shows it on a chart, with the fair price limit and how far the quote is above it. The rules are explained in [the math](#the-math).
 - **Error cases:** The same as loading a chain (UC2). Finding nothing is a normal result, and the app says so.
+
+### UC6: Explain a screen
+- **Main flow:** The user opens a panel beside any screen, which says in plain words what is on it. The user can then ask questions. A language model answers from the figures on that screen, and the app points out any figure in the answer that is not there. Each screen keeps its own conversation until the app closes.
+- **Error cases:** Ollama is not running, or does not have the model; an answer that breaks off. The panel says what to do, and the built-in explanation works without a model.
 
 ## Architecture
 
@@ -117,7 +125,7 @@ volatility-surface-explorer/
         pairs.py                Shared by the checks that compare two strikes
     use_cases/
       gateways.py               OptionsChainGateway, ChainCache,
-                                SurfaceInterpolator (interfaces)
+                                SurfaceInterpolator, LanguageModel (interfaces)
       filtered_chain.py         Loading and filtering, shared by use cases
       surface_builder.py        Quotes to surface, shared by use cases
       price_option/
@@ -125,6 +133,8 @@ volatility-surface-explorer/
       solve_implied_vol/        Called by surface_builder, not by a screen
       build_surface/
       check_arbitrage/
+      explain_screen/
+        figures.py              Finds made up figures in an answer
     interface_adapters/
       view_model.py             ViewModel (observable state)
       chain_text.py             Wording shared by the ticker screens
@@ -132,6 +142,8 @@ volatility-surface-explorer/
       load_chain/
       build_surface/
       check_arbitrage/
+      explain_screen/
+        screens.py              Says in words what each screen shows
     data_access/
       yfinance_gateway.py
       cached_gateway.py
@@ -140,6 +152,7 @@ volatility-surface-explorer/
       expiry.py                 Expiry dates to years
       scipy_interpolator.py     Implements SurfaceInterpolator
       native_binomial_tree.py   Implements PricingModel with vol_native
+      ollama_model.py           Implements LanguageModel
     view/
       main_window.py
       sidebar.py                Navigation between screens
@@ -147,6 +160,8 @@ volatility-surface-explorer/
       chain_view.py
       surface_view.py
       arbitrage_view.py
+      explain_panel.py          Explanation and questions beside a screen
+      explainable_screen.py     What a screen needs for that
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
       outlook_plots.py          Volatility and expected price by expiry
@@ -279,6 +294,12 @@ The first three compare quotes of the same type and expiry, buying at the ask an
 - The filters judge each quote alone, so a stale price that is still possible in theory can pass and leave a spike.
 - Arbitrage profits leave out commissions, and free quotes may be out of date, so a finding usually means a bad price and not free money.
 
+### Limits of the explanations
+- The text at the top of the panel is written by the app, from the same figures as the screen. Trust it over an answer.
+- The model is small enough for a laptop, so it can misunderstand things. In testing it once explained correctly why low strikes are dearer, then ended with the opposite conclusion.
+- The app checks figures, not reasoning. It does not point out a figure that is on the screen but used wrongly, or a made up one that happens to match another.
+- The model only knows the figures the app gives it, which are a selection. It is told not to predict prices or recommend trades.
+
 ## Benchmark: NumPy against C++
 
 How long it takes to price one American put on a binomial tree:
@@ -314,6 +335,7 @@ python benchmarks/binomial_tree.py
 | Numerics | NumPy, SciPy |
 | Market data | yfinance (unofficial, so it sits behind a gateway and can be replaced) |
 | Local cache | SQLite |
+| Optional explanations | Ollama, which runs a language model on your own computer |
 | Optional C++ code | C++17, pybind11, CMake |
 | Tests | pytest |
 | Code quality | Ruff, mypy |
@@ -340,6 +362,22 @@ python -m vol_surface.app.main --demo
 ```
 
 Demo mode has one made-up ticker, `DEMO`, with one overpriced call for the arbitrage checks to find, plus `NOOPT`, which shows what a ticker without options looks like.
+
+### Questions about a screen (optional)
+
+The Explain button works straight away. To ask questions as well, install [Ollama](https://ollama.com/download), open it, and download the model once (about 3.4 GB):
+
+```bash
+ollama pull qwen3.5:4b
+```
+
+Questions and figures go to Ollama on your own computer and not over the internet. A computer with 8 GB of memory is enough, though it helps to close other large programs. The first answer takes longer, because the model has to be loaded, and it is unloaded two minutes after the last one.
+
+To use another model that Ollama has, give its name:
+
+```bash
+python -m vol_surface.app.main --ai-model llama3.2
+```
 
 ### Faster American prices (optional)
 
@@ -377,6 +415,7 @@ mypy src
 - **Expected price range:** about 68% of simulated prices end inside it, and Black-Scholes gives the same chances.
 - **Arbitrage checks:** fair prices give no findings, and a price moved out of line gives the expected trade and profit.
 - **C++ against Python:** both trees give the same price to nine decimal places, from almost no volatility to 2,000%. These tests are skipped if the C++ package is not installed.
+- **Explanations:** made up figures are found in an answer, and rounded ones and dates in words are not mistaken for them. The tests use a stand-in for the model, so they do not judge its answers.
 - **Interactors:** tested with in-memory gateways and fake presenters, with no network or UI.
 - **Architecture:** a test fails if an inner layer imports an outer one.
 
