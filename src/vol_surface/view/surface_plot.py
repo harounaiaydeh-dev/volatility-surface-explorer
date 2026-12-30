@@ -12,12 +12,12 @@ from PySide6.QtGui import QFont, QMouseEvent, QResizeEvent, QWheelEvent
 
 from vol_surface.interface_adapters.build_surface.state import SmileState, SurfaceState
 from vol_surface.view.readout import Readout
-from vol_surface.view.style import BACKGROUND, CHOSEN, COMPARED, FAINT, MUTED, SURFACE_RAMP, TEXT
+from vol_surface.view.style import BACKGROUND, CHOSEN, COMPARED, LINE, MUTED, SURFACE_RAMP, TEXT
 
 Array = NDArray[np.float64]
 
 _FIELD_OF_VIEW = 40  # degrees, across the width
-_LABEL_ROOM = (30, 12)  # pixels at each side, and at the top and bottom, for half a label
+_LABEL_ROOM = (48, 12)  # pixels at each side, and at the top and bottom, for half a label
 _HOVER_REACH = 24  # pixels between the mouse and the nearest point it can read
 _HIDDEN_BEHIND = 1.5  # units of depth, on a plot 12 units wide
 _LINE_EVERY = 5  # grid steps between the lines drawn on the surface
@@ -118,7 +118,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         )
         self.setMouseTracking(True)
         self._font = QFont(self.font())
-        self._font.setPointSize(9)
+        self._font.setPixelSize(13)
         self.setBackgroundColor(BACKGROUND)
         self.opts["fov"] = _FIELD_OF_VIEW
         self.reset_view()
@@ -226,12 +226,13 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         )
         self._box = box
         self._add_axes(box)
-        if not self._moved:
-            self._fit()
 
         grid_x, grid_y = np.meshgrid(x, y)
         points = box.place(np.stack([grid_x, grid_y, z], axis=-1))
         self._points = points.reshape(-1, 3)
+        self._extent = np.vstack([self._extent, self._points[np.isfinite(self._points[:, 2])]])
+        if not self._moved:
+            self._fit()
         self._surface = surface
         ramp = pg.ColorMap(None, [pg.mkColor(color) for color in SURFACE_RAMP])
         height = np.nan_to_num((z.ravel() - bottom) / (top - bottom))
@@ -267,28 +268,43 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         line.setData(pos=self._box.place(points) + 2 * _LINE_LIFT)
 
     def _add_axes(self, box: _Box) -> None:
-        """Grid lines on the floor and the two back walls, with tick labels and titles."""
+        """A line along each side of the floor, and dots with labels for the values.
+
+        Nothing closes off the back, so that the surface is not shown inside a cage.
+        """
         (x0, y0, z0), (x1, y1, z1) = box.low, box.high
 
-        for x in nice_ticks(x0, x1):
-            self._add_grid_line(box, [(x, y0, z0), (x, y1, z0), (x, y1, z1)])
-            self._add_text(box, (x, y0, z0), (0, -0.8, -0.3), f"{x:g}")
+        self._add_line(box.place(np.array([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0)])), LINE)
+        # Percentages are easier to read than logarithms, and end up at the same places.
+        for percent in nice_ticks(100 * math.exp(x0), 100 * math.exp(x1)):
+            x = math.log(percent / 100)
+            self._add_mark(box, (x, y0, z0), (0, -0.8, -0.3), f"{percent:g}%")
         for y in nice_ticks(y0, y1):
-            self._add_grid_line(box, [(x1, y, z0), (x0, y, z0), (x0, y, z1)])
-            self._add_text(box, (x1, y, z0), (0.8, 0, -0.3), f"{y:g}")
+            self._add_mark(box, (x1, y, z0), (0.8, 0, -0.3), f"{y:g}")
         for z in nice_ticks(z0, z1):
-            self._add_grid_line(box, [(x0, y0, z), (x0, y1, z), (x1, y1, z)])
-            self._add_text(box, (x0, y0, z), (-0.7, -0.4, 0), f"{z:g}%")
+            self._add_mark(box, (x0, y0, z), (-0.7, -0.4, 0), f"{z:g}%")
 
         middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
-        self._add_text(box, (middle_x, y0, z0), (0, -2.0, -0.9), "Log-moneyness, ln(K/F)")
+        self._add_text(box, (middle_x, y0, z0), (0, -2.0, -0.9), "Strike, % of forward price")
         self._add_text(box, (x1, middle_y, z0), (2.0, 0, -0.9), "Years to expiry")
-        self._add_text(box, (x0, y0, z1), (0, 0, 0.8), "Implied volatility")
+        self._add_text(box, (x0, y0, z1), (0, 0, 0.8), "Volatility")
 
-    def _add_grid_line(self, box: _Box, corners: list[tuple[float, float, float]]) -> None:
-        line = box.place(np.array(corners))
-        self._extent = np.vstack([self._extent, line])
-        self._add_line(line, FAINT)
+    def _add_mark(
+        self,
+        box: _Box,
+        place: tuple[float, float, float],
+        offset: tuple[float, float, float],
+        text: str,
+    ) -> None:
+        """A dot at the place, and a label a little away from it."""
+        dot = box.place(np.array([place]))
+        self._extent = np.vstack([self._extent, dot])
+        self.addItem(
+            gl.GLScatterPlotItem(
+                pos=dot, color=pg.mkColor(MUTED).getRgbF(), size=5, glOptions="translucent"
+            )
+        )
+        self._add_text(box, place, offset, text)
 
     def _add_line(self, points: Array, color: str, opacity: float = 1.0) -> None:
         red, green, blue, _ = pg.mkColor(color).getRgbF()
