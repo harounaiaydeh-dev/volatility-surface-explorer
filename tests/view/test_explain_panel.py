@@ -151,6 +151,24 @@ def test_warns_about_a_made_up_figure(panel: ExplainPanel, model: FakeModel) -> 
     assert panel.exchanges[0].note.isVisible()
 
 
+def test_keeps_the_newest_words_in_sight(panel: ExplainPanel, model: FakeModel) -> None:
+    bar = panel.area.verticalScrollBar()
+    model.parts = ("word " * 400, "and 77.77.")
+    ask_and_wait(panel, "Why?")
+    QTest.qWait(50)
+    assert bar.maximum() > 0
+    assert bar.value() == bar.maximum()  # with the warning, which comes last
+
+    model.go_on.clear()
+    ask(panel, "Again?")
+    until(lambda: len(panel.exchanges) == 2 and "word" in panel.exchanges[1].answer.text())
+    bar.setValue(0)  # to read something above
+    model.go_on.set()
+    until(lambda: panel.send.text() == "Ask")
+    QTest.qWait(50)
+    assert bar.value() == 0
+
+
 def test_says_how_to_get_a_model(panel: ExplainPanel, model: FakeModel) -> None:
     model.error = ModelNotRunningError()
     ask_and_wait(panel, "Why?")

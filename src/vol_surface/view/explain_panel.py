@@ -64,7 +64,10 @@ class ExplainPanel(QFrame):
         self.area.setWidgetResizable(True)
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.area.setWidget(self._answers)
-        self.area.verticalScrollBar().rangeChanged.connect(self._follow)
+        self._following = False  # the newest words, until the user scrolls up
+        bar = self.area.verticalScrollBar()
+        bar.rangeChanged.connect(self._follow)
+        bar.valueChanged.connect(self._scrolled)
 
         self.question = QLineEdit()
         self.question.setPlaceholderText("Ask about this screen")
@@ -94,6 +97,8 @@ class ExplainPanel(QFrame):
 
     def show_context(self, context: ScreenContext) -> None:
         """Explain this screen from now on, with the conversation there was about it."""
+        if self._context is None or context.screen != self._context.screen:
+            self._following = False
         self._context = context
         self.about.setText(context.about)
         self._show(self._state)
@@ -113,6 +118,7 @@ class ExplainPanel(QFrame):
         context, earlier = self._context, self._state.exchanges
         if context is None or self._state.is_answering:
             return False
+        self._following = True
         # Takes effect at once, so that a second click cannot ask again.
         self._show(ExplainScreenState(earlier, is_answering=True))
         self._worker.start(lambda: self._controller.ask(question, context, earlier))
@@ -144,9 +150,12 @@ class ExplainPanel(QFrame):
         self.explain.setVisible(not exchanges)
 
     def _follow(self, _: int, bottom: int) -> None:
-        """Keep the newest words in sight while an answer is written."""
-        if self._state.is_answering:
+        if self._following:
             self.area.verticalScrollBar().setValue(bottom)
+
+    def _scrolled(self, position: int) -> None:
+        if position < self.area.verticalScrollBar().maximum():
+            self._following = False
 
 
 class ExchangeWidget(QWidget):
