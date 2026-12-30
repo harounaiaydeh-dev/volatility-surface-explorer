@@ -23,11 +23,10 @@ from vol_surface.domain.filters.liquidity import LiquidityFilter
 from vol_surface.domain.filters.spread import SpreadFilter
 from vol_surface.domain.pricing.binomial_tree import BinomialTree
 from vol_surface.domain.pricing.black_scholes import BlackScholes
+from vol_surface.domain.pricing.bounds import american_price_bounds
 from vol_surface.domain.pricing.monte_carlo import MonteCarlo
 from vol_surface.domain.pricing.pricing_model import PricingModel
 from vol_surface.domain.solvers.bisection import BisectionSolver
-from vol_surface.domain.solvers.fallback import FallbackSolver
-from vol_surface.domain.solvers.newton import NewtonSolver
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
 from vol_surface.interface_adapters.build_surface.presenter import BuildSurfacePresenter
 from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
@@ -60,6 +59,11 @@ from vol_surface.view.surface_view import SurfaceView
 INTEREST_RATE = 0.04  # annual; change this if market rates move a lot
 CACHE_MAX_AGE = timedelta(minutes=15)
 
+# Finding one volatility takes about 20 prices. With this many steps it is right to within
+# about 0.05 percentage points, which is far less than the bid-ask spread leaves open.
+SURFACE_TREE_STEPS = 200
+VOLATILITY_TOLERANCE = 1e-6
+
 
 def now() -> datetime:
     return datetime.now(UTC)
@@ -75,13 +79,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def build_american_tree() -> PricingModel:
+def build_american_tree(steps: int = 500) -> PricingModel:
     """The C++ version if it is installed, otherwise the Python one. Both give the same prices."""
     try:
         from vol_surface.data_access.native_binomial_tree import NativeBinomialTree
     except ImportError:
-        return BinomialTree()
-    return NativeBinomialTree()
+        return BinomialTree(steps)
+    return NativeBinomialTree(steps)
 
 
 def build_pricing_view() -> PricingView:
@@ -106,7 +110,7 @@ def build_live_gateway(cache_path: Path) -> OptionsChainGateway:
 
 
 def build_loader(gateway: OptionsChainGateway) -> FilteredChainLoader:
-    filters = [LiquidityFilter(), SpreadFilter(), ArbitrageBoundsFilter()]
+    filters = [LiquidityFilter(), SpreadFilter(), ArbitrageBoundsFilter(american_price_bounds)]
     return FilteredChainLoader(gateway, filters, INTEREST_RATE)
 
 
@@ -117,9 +121,9 @@ def build_chain_view(gateway: OptionsChainGateway, ticker: SharedTicker) -> Chai
 
 
 def build_surface_builder() -> SurfaceBuilder:
-    black_scholes = BlackScholes()
-    solver = FallbackSolver(
-        NewtonSolver(black_scholes, black_scholes), BisectionSolver(black_scholes)
+    # Bisection, because the tree has no vega for Newton's method to use.
+    solver = BisectionSolver(
+        build_american_tree(SURFACE_TREE_STEPS), VOLATILITY_TOLERANCE, american_price_bounds
     )
     return SurfaceBuilder(SolveImpliedVolInteractor(solver), ScipyInterpolator())
 

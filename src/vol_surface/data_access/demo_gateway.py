@@ -8,8 +8,8 @@ from vol_surface.data_access.expiry import years_to_expiry
 from vol_surface.domain.chain import OptionsChain
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionContract, OptionQuote, OptionType
-from vol_surface.domain.pricing.black_scholes import BlackScholes
-from vol_surface.domain.pricing.bounds import price_bounds
+from vol_surface.domain.pricing.binomial_tree import BinomialTree
+from vol_surface.domain.pricing.bounds import american_price_bounds
 from vol_surface.use_cases.gateways import (
     LoadedChain,
     NoOptionsError,
@@ -24,6 +24,7 @@ _SPOT = 100.0
 _RATE = 0.04
 _DIVIDEND_YIELD = 0.01
 _MARKET = MarketInputs(_SPOT, _RATE, _DIVIDEND_YIELD)
+_TREE_STEPS = 200  # exact enough for prices in whole cents
 _EXPIRY_DAYS = (14, 30, 60, 91, 182, 365, 730)
 _STRIKES = range(50, 155, 5)
 
@@ -41,12 +42,12 @@ def demo_volatility(strike: float, years: float) -> float:
 
 
 class DemoGateway(OptionsChainGateway):
-    """Prices follow `demo_volatility`, with some bad quotes mixed in for the filters and
-    arbitrage checks to find."""
+    """American options, like those on real US stocks. Their prices follow `demo_volatility`,
+    with some bad quotes mixed in for the filters and arbitrage checks to find."""
 
     def __init__(self, clock: Callable[[], datetime]) -> None:
         self._clock = clock
-        self._model = BlackScholes()
+        self._model = BinomialTree(_TREE_STEPS)
 
     def load(self, ticker: str) -> LoadedChain:
         if ticker == NO_OPTIONS_TICKER:
@@ -83,6 +84,6 @@ def _bid_and_ask(price: float, contract: OptionContract, index: int) -> tuple[fl
         half_spread = 0.6 * price
     # Left over from when the price was far lower. Only where the arbitrage bounds
     # can tell, since a wrong price inside them would bend the demo surface.
-    if index % 11 == 0 and 0.5 * price < price_bounds(contract, _MARKET).lower:
+    if index % 11 == 0 and 0.5 * price < american_price_bounds(contract, _MARKET).lower:
         price *= 0.5
     return max(round(price - half_spread, 2), 0.0), round(price + half_spread, 2)

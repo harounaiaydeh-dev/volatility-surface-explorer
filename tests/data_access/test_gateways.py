@@ -20,7 +20,8 @@ from vol_surface.data_access.sqlite_chain_cache import SqliteChainCache
 from vol_surface.data_access.yfinance_gateway import YFinanceGateway
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionType
-from vol_surface.domain.pricing.black_scholes import BlackScholes
+from vol_surface.domain.pricing.binomial_tree import BinomialTree
+from vol_surface.domain.pricing.bounds import american_price_bounds
 from vol_surface.domain.solvers.bisection import BisectionSolver
 from vol_surface.use_cases.gateways import (
     LoadedChain,
@@ -161,7 +162,7 @@ def test_yahoo_failures_are_reported_as_unavailable(ticker: str) -> None:
 
 def test_demo_prices_imply_the_demo_volatility() -> None:
     chain = DemoGateway(clock).load("DEMO").chain
-    solver = BisectionSolver(BlackScholes())
+    solver = BisectionSolver(BinomialTree(200), 1e-6, american_price_bounds)
     market = MarketInputs(chain.spot, 0.04, chain.dividend_yield)
     at_the_money = [
         quote for quote in chain.quotes if quote.contract.strike == 100 and quote.mid > 1

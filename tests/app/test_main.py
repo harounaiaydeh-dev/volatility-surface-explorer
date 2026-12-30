@@ -3,6 +3,8 @@ import sys
 import pytest
 
 from vol_surface.app.main import build_american_tree, parse_args
+from vol_surface.domain.market import MarketInputs
+from vol_surface.domain.option import OptionContract, OptionType
 from vol_surface.domain.pricing.binomial_tree import BinomialTree
 
 ADAPTER = "vol_surface.data_access.native_binomial_tree"
@@ -25,3 +27,12 @@ def test_uses_the_python_tree_without_the_cpp_package(monkeypatch: pytest.Monkey
     monkeypatch.delitem(sys.modules, ADAPTER, raising=False)
     monkeypatch.setitem(sys.modules, "vol_native", None)  # makes importing it fail
     assert isinstance(build_american_tree(), BinomialTree)
+
+
+def test_both_trees_use_the_number_of_steps_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    put, market = OptionContract(100, 1, OptionType.PUT), MarketInputs(100, 0.05)
+    expected = BinomialTree(50).price(put, market, 0.2).value
+    assert build_american_tree(50).price(put, market, 0.2).value == pytest.approx(expected)
+    monkeypatch.delitem(sys.modules, ADAPTER, raising=False)
+    monkeypatch.setitem(sys.modules, "vol_native", None)
+    assert build_american_tree(50).price(put, market, 0.2).value == expected
