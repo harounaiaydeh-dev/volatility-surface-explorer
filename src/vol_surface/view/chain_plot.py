@@ -1,7 +1,6 @@
 """A chart of how much one expiry's calls and puts are traded or held."""
 
 import itertools
-import math
 from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
@@ -9,6 +8,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QMouseEvent, QPainter, QP
 from PySide6.QtWidgets import QWidget
 
 from vol_surface.interface_adapters.load_chain.state import QuoteState, StrikeState
+from vol_surface.view.axis import round_numbers
 from vol_surface.view.date_line import labels_that_fit
 from vol_surface.view.readout import Readout
 from vol_surface.view.style import CALLS, MUTED, PUTS, RAISED, TEXT
@@ -19,15 +19,8 @@ _AXIS = 48  # at the bottom, for the strikes and the words below today's price
 _MIDDLE = 10  # between calls and puts
 _THINNEST, _WIDEST = 2, 20  # a bar
 _LOWEST = 3  # for a bar that stands for anything at all
-_BETWEEN_NUMBERS = 72  # at least this far apart
 _CENTER = Qt.AlignmentFlag.AlignCenter
 _PRICE_NOW = "price now"
-
-
-def round_step(least: float) -> float:
-    """The smallest of 1, 2, 5, 10, 20, 50 and so on that is not below `least`."""
-    power = 10.0 ** math.floor(math.log10(least))
-    return next(factor * power for factor in (1, 2, 5, 10) if factor * power >= least)
 
 
 class ChainPlot(QWidget):
@@ -150,28 +143,24 @@ class ChainPlot(QWidget):
     def _draw_axis(self, painter: QPainter, top: float) -> None:
         """Round prices along the bottom, as far as today's price leaves room for them."""
         low, high = self._ends()
-        step = round_step(_BETWEEN_NUMBERS * (high - low) / (self.width() - 2 * _SIDE))
-        decimals = 0 if step >= 1 else 2
-        prices = [index * step for index in range(math.ceil(low / step), int(high / step) + 1)]
-        texts = [f"{price:,.{decimals}f}" for price in prices]
-        now = f"{self._spot:,.2f}".removesuffix(".00")
-        prices.append(self._spot)
-        texts.append(now)
+        numbers = round_numbers(low, high, self.width() - 2 * _SIDE)
+        numbers.append((self._spot, f"{self._spot:,.2f}".removesuffix(".00")))
 
         painter.setFont(self._font(15, QFont.Weight.Bold))  # the widest it gets
         spans = []
-        for price, text in zip(prices, [*texts[:-1], _PRICE_NOW], strict=True):
-            half = painter.fontMetrics().horizontalAdvance(text) / 2 + 2
+        last = len(numbers) - 1
+        for index, (price, text) in enumerate(numbers):
+            widest = _PRICE_NOW if index == last and len(_PRICE_NOW) > len(text) else text
+            half = painter.fontMetrics().horizontalAdvance(widest) / 2 + 2
             # Kept inside, or half of it would be missing when the price is at an end.
             middle = min(max(self.place(price), half), self.width() - half)
             spans.append((middle - half, middle + half))
-        last = len(prices) - 1
         for index in labels_that_fit(spans, [last, *range(last)]):
             begin, end = spans[index]
             is_now = index == last
             painter.setFont(self._font(15, QFont.Weight.Bold if is_now else QFont.Weight.Normal))
             painter.setPen(QColor(TEXT if is_now else MUTED))
-            painter.drawText(QRectF(begin, top + 4, end - begin, 22), _CENTER, texts[index])
+            painter.drawText(QRectF(begin, top + 4, end - begin, 22), _CENTER, numbers[index][1])
             if is_now:
                 painter.setFont(self._font(15, QFont.Weight.DemiBold))
                 painter.drawText(QRectF(begin, top + 25, end - begin, 20), _CENTER, _PRICE_NOW)

@@ -12,7 +12,6 @@ from vol_surface.app.main import build_chain_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway
 from vol_surface.interface_adapters.load_chain.state import QuoteState, StrikeState
 from vol_surface.use_cases.gateways import LoadedChain, OptionsChainGateway
-from vol_surface.view.chain_plot import round_step
 from vol_surface.view.chain_view import ChainView
 from vol_surface.view.shared_ticker import SharedTicker
 
@@ -125,11 +124,6 @@ def test_draws_unusual_chains(open_view: Open, strikes: tuple[StrikeState, ...])
     for up, down in chart.bars():
         assert 0 <= up.left() < up.right() <= chart.width()
         assert 0 <= up.top() <= down.bottom() <= chart.height()
-
-
-@pytest.mark.parametrize(("least", "step"), [(0.3, 0.5), (1, 1), (1.2, 2), (4.1, 5), (70, 100)])
-def test_axis_has_round_steps(least: float, step: float) -> None:
-    assert round_step(least) == pytest.approx(step)
 
 
 def test_can_show_open_interest_and_another_expiry(open_view: Open) -> None:
