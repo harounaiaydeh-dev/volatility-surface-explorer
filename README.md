@@ -41,7 +41,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
 
 ### UC2: Load an options chain
-- **Main flow:** The user enters a ticker. The app fetches the chain, filters out bad quotes, and shows what remains along with how many quotes were removed and why. A chart compares the volume or open interest of calls and puts at each strike, for one expiry at a time. A table lists every quote.
+- **Main flow:** The user enters a ticker. The app fetches the chain, filters out bad quotes, and shows what remains along with how many quotes were removed and why. The user picks an expiry date on a line in time. A chart compares the volume or open interest of calls and puts at each strike, and a heading says which there is more of. A table lists the quotes for that date.
 - **Error cases:** Unknown ticker; a ticker with no listed options; no connection (saved data is used if available, and the user is told how old it is).
 
 ### UC3: Solve for implied volatility
