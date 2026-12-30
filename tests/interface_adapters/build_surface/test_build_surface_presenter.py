@@ -35,7 +35,7 @@ def test_formats_a_surface_in_percentages() -> None:
             is_offline_copy=False,
             usage=USAGE,
             surface=SurfaceOutputData((-0.1, 0.1), (0.5, 1), ((0.25, None), (0.5, 0.75)), (50, 60)),
-            smiles=(SmileOutputData(date(2030, 1, 18), 0.5, 50, (45, 55), (0.25, 0.5)),),
+            smiles=(SmileOutputData(date(2030, 1, 18), 0.5, 50, (45, 55), (0.25, 0.5), None),),
         )
     )
     state = view_model.state

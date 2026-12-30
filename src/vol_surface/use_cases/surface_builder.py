@@ -64,11 +64,7 @@ class SurfaceBuilder:
         if len(smiles) >= MIN_EXPIRIES:
             surface = self._interpolator.interpolate(
                 [
-                    VolatilityPoint(
-                        log_moneyness=_log_moneyness(solved.quote.contract, chain.market),
-                        time_to_expiry=solved.quote.contract.time_to_expiry,
-                        volatility=solved.volatility,
-                    )
+                    volatility_point(solved, chain.market)
                     for smile in smiles.values()
                     for solved in smile
                 ]
@@ -78,6 +74,14 @@ class SurfaceBuilder:
             smiles=smiles,
             left_out={reason: count for reason, count in left_out.items() if count},
         )
+
+
+def volatility_point(solved: SolvedQuote, market: MarketInputs) -> VolatilityPoint:
+    return VolatilityPoint(
+        log_moneyness=_log_moneyness(solved.quote.contract, market),
+        time_to_expiry=solved.quote.contract.time_to_expiry,
+        volatility=solved.volatility,
+    )
 
 
 def _log_moneyness(contract: OptionContract, market: MarketInputs) -> float:

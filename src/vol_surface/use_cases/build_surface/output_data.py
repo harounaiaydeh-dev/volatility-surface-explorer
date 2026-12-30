@@ -6,6 +6,15 @@ from datetime import date, timedelta
 
 
 @dataclass(frozen=True, slots=True)
+class OutlookOutputData:
+    """What the options closest to the forward price expect by one expiry."""
+
+    volatility: float
+    low: float  # the price ends up between these two about 68% of the time
+    high: float
+
+
+@dataclass(frozen=True, slots=True)
 class SmileOutputData:
     """The solved volatilities for one expiry, in order of strike."""
 
@@ -14,6 +23,7 @@ class SmileOutputData:
     forward: float
     strikes: tuple[float, ...]
     volatilities: tuple[float, ...]
+    outlook: OutlookOutputData | None  # None if no strikes surround the forward price
 
 
 @dataclass(frozen=True, slots=True)

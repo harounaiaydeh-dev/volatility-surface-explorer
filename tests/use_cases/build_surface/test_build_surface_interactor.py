@@ -118,6 +118,18 @@ def test_builds_a_surface_and_smiles() -> None:
     assert point.volatility == result.smiles[0].volatilities[1]
 
 
+def test_each_expiry_has_an_outlook_if_strikes_surround_the_forward_price() -> None:
+    above = [quote(300, strike, CALL) for strike in (110, 120, 130)]
+    result, _ = run(smile(100) + smile(200) + above)
+    assert isinstance(result, BuildSurfaceOutputData)
+    first, second, third = result.smiles
+    assert first.outlook is not None and second.outlook is not None
+    # The forward price is between the strikes 100 and 110.
+    assert min(first.volatilities[1:]) < first.outlook.volatility < max(first.volatilities[1:])
+    assert first.outlook.low < first.forward < first.outlook.high
+    assert third.outlook is None
+
+
 def test_accounts_for_every_quote_left_out() -> None:
     bad = [
         quote(100, 95, PUT, bid=0),  # illiquid
