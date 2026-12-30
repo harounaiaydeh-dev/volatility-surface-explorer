@@ -1,10 +1,18 @@
 """The volatility surface screen: the 3D surface beside 2D charts of its expiries."""
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QSplitter, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QSplitter,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
-from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState, SmileState
+from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.expiry_picker import ExpiryPicker
@@ -13,9 +21,11 @@ from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.smile_plot import SmilePlot
-from vol_surface.view.style import MUTED_STYLE, SMILE
+from vol_surface.view.style import COMPARED, MUTED_STYLE, SMILE
 from vol_surface.view.surface_plot import SurfacePlot
 from vol_surface.view.ticker_bar import TickerBar
+
+_NO_COMPARISON = "Compare"
 
 
 class SurfaceView(QWidget):
@@ -38,11 +48,13 @@ class SurfaceView(QWidget):
 
         self.surface = SurfacePlot()
         self.expiry = ExpiryPicker()
-        self.expiry.currentIndexChanged.connect(self._choose_expiry)
+        self.expiry.currentIndexChanged.connect(self._refresh)
+        self.compared = ExpiryPicker()
+        self.compared.currentIndexChanged.connect(self._refresh)
         self.shown = SegmentedControl(
             [("Smile", "smile"), ("By expiry", "term"), ("Price range", "range")]
         )
-        self.shown.changed.connect(self._switch)
+        self.shown.changed.connect(self._refresh)
         self.smile, self.term, self.range = SmilePlot(), TermPlot(), RangePlot()
         self._pages = QStackedWidget()
         for page in (self.smile, self.term, self.range):
@@ -52,18 +64,21 @@ class SurfaceView(QWidget):
         self.caption.setStyleSheet(MUTED_STYLE)
 
         self.charts = QSplitter(Qt.Orientation.Horizontal)
-        hint = QLabel(
-            "Drag to rotate, scroll to zoom, double-click to reset. "
-            f'<span style="color: {SMILE}">Orange line</span>: the chosen expiry.'
-        )
-        hint.setWordWrap(True)
-        hint.setStyleSheet(MUTED_STYLE)
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.hint.setStyleSheet(MUTED_STYLE)
         surface_card = Card("Surface")
         surface_card.body.addWidget(self.surface, 1)
-        surface_card.body.addWidget(hint)
+        surface_card.body.addWidget(self.hint)
         expiry_card = Card("Expiry")
-        expiry_card.body.addWidget(self.expiry)
         expiry_card.body.addWidget(self.shown)
+        expiries = QHBoxLayout()
+        expiries.setSpacing(8)
+        for picker in (self.expiry, self.compared):
+            # Equal halves, whatever the text in them.
+            picker.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            expiries.addWidget(picker, 1)
+        expiry_card.body.addLayout(expiries)
         expiry_card.body.addWidget(self._pages, 1)
         expiry_card.body.addWidget(self.caption)
         self.charts.addWidget(surface_card)
@@ -97,33 +112,45 @@ class SurfaceView(QWidget):
             self.surface.show_surface(state.surface)
         for plot in (self.term, self.range):
             plot.show_outlooks(state.smiles, state.spot)
-        self.expiry.show_expiries(
-            [smile.label for smile in state.smiles], [len(smile.strikes) for smile in state.smiles]
-        )
+        labels = [smile.label for smile in state.smiles]
+        self.expiry.show_expiries(labels, [len(smile.strikes) for smile in state.smiles])
+        # Counted as the largest, so that nothing is compared until the user asks for it.
+        self.compared.show_expiries([_NO_COMPARISON, *labels], [1] + [0] * len(labels))
 
-    def _choose_expiry(self, index: int) -> None:
+    def _refresh(self) -> None:
+        """Show what the lists and buttons above the charts ask for."""
+        shown = self.shown.value
+        self.compared.setVisible(shown == "smile")
+        self._pages.setCurrentWidget(
+            {"smile": self.smile, "term": self.term, "range": self.range}[shown]
+        )
+        index = self.expiry.currentIndex()
         if index < 0:  # the list of expiries was emptied
             self.smile.clear_smile()
             return
         smile = self._state.smiles[index]
-        self.smile.show_smile(smile, self._state.spot)
-        self.surface.show_smile(smile)
+        other = self.compared.currentIndex() - 1  # the first entry stands for no comparison
+        compared = None
+        if shown == "smile" and other >= 0 and other != index:
+            compared = self._state.smiles[other]
+
+        self.smile.show_smile(smile, self._state.spot, compared)
+        self.surface.show_smile(smile, compared)
         self.term.choose(smile)
         self.range.choose(smile)
-        self._describe(smile)
-
-    def _switch(self) -> None:
-        self._pages.setCurrentWidget(
-            {"smile": self.smile, "term": self.term, "range": self.range}[self.shown.value]
+        self.hint.setText(
+            "Drag to rotate, scroll to zoom, double-click to reset. "
+            f'<span style="color: {SMILE}">Orange line</span>: the chosen expiry.'
+            + (f' <span style="color: {COMPARED}">Blue line</span>: the other.' if compared else "")
         )
-        if self._state.smiles:
-            self._describe(self._state.smiles[self.expiry.currentIndex()])
-
-    def _describe(self, smile: SmileState) -> None:
-        self.caption.setText(
-            {
-                "smile": "Each point is one strike. Where it is higher, options cost more.",
-                "term": smile.volatility_text,
-                "range": smile.range_text,
-            }[self.shown.value]
-        )
+        if shown == "term":
+            self.caption.setText(smile.volatility_text)
+        elif shown == "range":
+            self.caption.setText(smile.range_text)
+        elif compared is not None:
+            self.caption.setText(
+                f'<span style="color: {SMILE}">\N{BLACK CIRCLE}</span> {smile.label} &nbsp; '
+                f'<span style="color: {COMPARED}">\N{BLACK SQUARE}</span> {compared.label}'
+            )
+        else:
+            self.caption.setText("Each point is one strike. Where it is higher, options cost more.")

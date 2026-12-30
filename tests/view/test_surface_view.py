@@ -126,6 +126,38 @@ def test_an_expiry_without_an_outlook_is_left_out(view: SurfaceView) -> None:
     assert view.caption.text() == "No figure."
 
 
+def test_two_expiries_can_be_compared(view: SurfaceView) -> None:
+    build(view, "demo")
+    view.expiry.setCurrentIndex(5)
+    assert not view.surface.compared_line.visible()
+
+    first, second = view._state.smiles[5], view._state.smiles[3]
+    view.compared.setCurrentText(second.label)
+    assert tuple(view.smile.curve.getData()[0]) == first.strikes
+    assert tuple(view.smile.compared.getData()[0]) == second.strikes
+    assert view.surface.compared_line.visible()
+    assert "Blue line" in view.hint.text()
+    assert first.label in view.caption.text() and second.label in view.caption.text()
+
+    both = next(strike for strike in first.strikes if strike in second.strikes)
+    text = hover(view.smile, both)
+    assert f"{first.label}: {first.volatilities[first.strikes.index(both)]:.2f}%" in text
+    assert f"{second.label}: {second.volatilities[second.strikes.index(both)]:.2f}%" in text
+    only = next(strike for strike in first.strikes if strike not in second.strikes)
+    assert f"{second.label}: no quote used" in hover(view.smile, only)
+
+    view.shown.buttons["term"].click()  # which compares every expiry already
+    assert not view.compared.isVisible()
+    assert not view.surface.compared_line.visible()
+    view.shown.buttons["smile"].click()
+    assert view.surface.compared_line.visible()
+
+    build(view, "demo")
+    assert view.compared.currentText() == second.label
+    view.expiry.setCurrentText(second.label)  # nothing to compare an expiry with itself
+    assert not view.surface.compared_line.visible()
+
+
 def test_errors_replace_the_previous_surface(view: SurfaceView) -> None:
     build(view, "demo")
     build(view, "nope")

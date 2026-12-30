@@ -12,7 +12,7 @@ from PySide6.QtGui import QFont, QMouseEvent, QResizeEvent, QWheelEvent
 
 from vol_surface.interface_adapters.build_surface.state import SmileState, SurfaceState
 from vol_surface.view.readout import Readout
-from vol_surface.view.style import BORDER, CARD, MUTED, SMILE, SURFACE_RAMP, TEXT
+from vol_surface.view.style import BORDER, CARD, COMPARED, MUTED, SMILE, SURFACE_RAMP, TEXT
 
 Array = NDArray[np.float64]
 
@@ -99,12 +99,15 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         self._points = np.zeros((0, 3))  # of the surface, NaN where it has a hole
         self._surface: SurfaceState | None = None
         self._box: _Box | None = None
-        self.smile_line = gl.GLLinePlotItem(
-            pos=np.zeros((2, 3)),
-            color=pg.mkColor(SMILE).getRgbF(),
-            width=3,
-            antialias=True,
-            glOptions="translucent",
+        self.smile_line, self.compared_line = (
+            gl.GLLinePlotItem(
+                pos=np.zeros((2, 3)),
+                color=pg.mkColor(color).getRgbF(),
+                width=3,
+                antialias=True,
+                glOptions="translucent",
+            )
+            for color in (SMILE, COMPARED)
         )
         self.readout = Readout(self)
         self._marker = gl.GLScatterPlotItem(
@@ -200,6 +203,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
     def clear_surface(self) -> None:
         self.clear()
         self.smile_line.setVisible(False)
+        self.compared_line.setVisible(False)
         self._stop_reading()
         self._extent = np.zeros((0, 3))
         self._points = np.zeros((0, 3))
@@ -244,18 +248,23 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             known = line[np.isfinite(line[:, 2])]
             if len(known) > 1:
                 self._add_line(known + _LINE_LIFT, CARD, 0.5)
+        self.addItem(self.compared_line)
         self.addItem(self.smile_line)
         self.addItem(self._marker)
 
-    def show_smile(self, smile: SmileState) -> None:
-        """Mark where the smile runs across the surface."""
-        if self._box is None:
+    def show_smile(self, smile: SmileState, compared: SmileState | None = None) -> None:
+        """Mark where the smile runs across the surface, and another to compare it with."""
+        self._place(self.smile_line, smile)
+        self._place(self.compared_line, compared)
+
+    def _place(self, line: gl.GLLinePlotItem, smile: SmileState | None) -> None:
+        line.setVisible(smile is not None and self._box is not None)
+        if smile is None or self._box is None:
             return
         points = np.column_stack(
             [smile.log_moneyness, np.full(len(smile.strikes), smile.years), smile.volatilities]
         )
-        self.smile_line.setData(pos=self._box.place(points) + 2 * _LINE_LIFT)
-        self.smile_line.setVisible(True)
+        line.setData(pos=self._box.place(points) + 2 * _LINE_LIFT)
 
     def _add_axes(self, box: _Box) -> None:
         """Grid lines on the floor and the two back walls, with tick labels and titles."""
