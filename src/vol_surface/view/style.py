@@ -26,8 +26,6 @@ COMPARED = "#8aa9ff"  # the expiry it is compared with
 CALLS, PUTS = "#f58a35", "#8aa9ff"  # these stay apart for colour-blind readers too
 SELL, BUY = CALLS, PUTS
 
-ITEM_PADDING_X, ITEM_PADDING_Y = 12, 10  # of a list item, in pixels
-
 # Low to high volatility, like metal that heats up. Always lighter, so that the order shows
 # without telling the hues apart.
 SURFACE_RAMP = ("#8a2413", "#b5321a", "#d94d1e", "#f7913a", "#ffdc96")
@@ -149,15 +147,6 @@ QHeaderView::down-arrow {{ image: url("{(ICONS / "sort-down.svg").as_posix()}");
 QTableWidget::item {{ padding: 0 12px; border-bottom: 1px solid {RAISED}; }}
 
 QListWidget {{ background: transparent; border: none; outline: none; }}
-QListWidget::item {{
-    border: 1px solid transparent;
-    border-radius: 12px;
-    padding: {ITEM_PADDING_Y}px {ITEM_PADDING_X}px;
-    color: {MUTED};
-}}
-QListWidget::item:hover {{ color: {TEXT}; }}
-QListWidget::item:selected {{ background: {RAISED}; color: {TEXT}; }}
-QListWidget:focus::item:selected {{ border-color: {LINE}; }}
 
 QScrollBar:vertical {{ background: transparent; width: 12px; }}
 QScrollBar:horizontal {{ background: transparent; height: 12px; }}

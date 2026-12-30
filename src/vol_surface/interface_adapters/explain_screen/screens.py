@@ -9,7 +9,7 @@ from typing import TypeVar
 
 from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState, SmileState
 from vol_surface.interface_adapters.chain_text import Fact
-from vol_surface.interface_adapters.check_arbitrage.state import CheckArbitrageState
+from vol_surface.interface_adapters.check_arbitrage.state import CheckArbitrageState, FindingState
 from vol_surface.interface_adapters.explain_screen.state import ScreenContext
 from vol_surface.interface_adapters.load_chain.state import (
     ExpiryState,
@@ -264,19 +264,23 @@ def describe_arbitrage(state: CheckArbitrageState, finding: int | None) -> Scree
         "both be right, buying one and selling the other would earn money without risk."
     ]
     facts = _facts(state.facts)
-    facts.append(state.detail)
+    facts += [state.title, state.detail]
     if finding is not None:
         chosen = state.findings[finding]
         problem = f"{chosen.title[0].lower()}{chosen.title[1:]}"
         about.append(f"The chosen problem: {problem}. {chosen.explanation}")
-        facts.append(f"Chosen problem: {chosen.title} ({chosen.summary}). {chosen.explanation}")
+        facts.append(f"Chosen problem: {chosen.title} ({_summary(chosen)}). {chosen.explanation}")
         facts += [
-            f"Another problem: {other.title} ({other.summary})"
+            f"Another problem: {other.title} ({_summary(other)})"
             for position, other in enumerate(state.findings[:8])
             if position != finding
         ]
     elif state.facts:
-        about.append(state.detail)
+        about.append(f"{state.title}. {state.detail}")
     else:
         about.append(_LOAD)
     return _context("Arbitrage", about, facts, _ARBITRAGE_BACKGROUND)
+
+
+def _summary(finding: FindingState) -> str:
+    return f"{finding.place}, {finding.amount} {finding.unit}"

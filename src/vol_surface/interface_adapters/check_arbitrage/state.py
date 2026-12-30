@@ -4,37 +4,44 @@ from dataclasses import dataclass
 
 from vol_surface.interface_adapters.chain_text import Fact
 
-Point = tuple[float, float]
+
+@dataclass(frozen=True, slots=True)
+class PointState:
+    x: float
+    y: float
+    reading: tuple[str, str]  # what to say when the mouse is over it
 
 
 @dataclass(frozen=True, slots=True)
-class PriceChart:
-    """Prices of one expiry's calls or puts, one of which is too high."""
+class MarkState:
+    """A point that is part of the problem."""
 
-    strikes: tuple[float, ...]  # in rising order
-    bids: tuple[float, ...]
-    asks: tuple[float, ...]
-    buys: tuple[Point, ...]  # strike and ask
-    sell: Point  # strike and bid
-    limit: float  # the most that the option to sell could fairly fetch
+    x: float
+    y: float
+    text: str
 
 
 @dataclass(frozen=True, slots=True)
-class MoveChart:
-    """How far the price is expected to move by each expiry, which should never fall."""
+class FindingChart:
+    """Values along a line, one of which cannot be right."""
 
-    years: tuple[float, ...]
-    moves: tuple[float, ...]  # percentages
-    near: Point
-    far: Point
+    axis: str
+    points: tuple[PointState, ...]  # from left to right, without the wrong one
+    compared: tuple[MarkState, ...]  # what the wrong one contradicts
+    wrong: MarkState
+    wrong_by: str
+    limit: float  # where the wrong one would stop being a problem
 
 
 @dataclass(frozen=True, slots=True)
 class FindingState:
+    amount: str  # how large the problem is
+    unit: str
     title: str
-    summary: str  # where it is, and what it is worth
+    place: str  # which options it is about
     explanation: str
-    chart: PriceChart | MoveChart
+    note: str  # the part of the explanation that the chart leaves out
+    chart: FindingChart
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +50,8 @@ class CheckArbitrageState:
 
     facts: tuple[Fact, ...] = ()
     notice: str = ""  # something the user should know about the data's age
-    detail: str = ""  # what the figures and rows do not say
+    title: str = ""  # the result in a few words
+    detail: str = ""  # what the title does not say
     rows: tuple[tuple[str, ...], ...] = ()  # one text per entry in COLUMNS
     error: str = ""
     findings: tuple[FindingState, ...] = ()  # the same as `rows`, for the charts

@@ -6,8 +6,9 @@ from vol_surface.interface_adapters.build_surface.state import (
 from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.interface_adapters.check_arbitrage.state import (
     CheckArbitrageState,
+    FindingChart,
     FindingState,
-    MoveChart,
+    MarkState,
 )
 from vol_surface.interface_adapters.explain_screen.screens import (
     describe_arbitrage,
@@ -129,16 +130,19 @@ def test_range_and_comparison_are_described() -> None:
 
 
 def test_arbitrage_explains_the_chosen_problem() -> None:
-    chart = MoveChart((), (), (0, 0), (0, 0))
-    findings = tuple(FindingState(f"Bad {i}", f"day {i}", f"Because {i}.", chart) for i in (1, 2))
+    chart = FindingChart("Strike", (), (), MarkState(0, 0, ""), "", 0)
+    findings = tuple(
+        FindingState(f"{i}.00", "per share", f"Bad {i}", f"day {i}", f"Because {i}.", "", chart)
+        for i in (1, 2)
+    )
     context = describe_arbitrage(CheckArbitrageState(facts=FACTS, findings=findings), 1)
     assert "The chosen problem: bad 2. Because 2." in context.about
-    assert "Another problem: Bad 1 (day 1)" in context.facts
+    assert "Another problem: Bad 1 (day 1, 1.00 per share)" in context.facts
 
 
 def test_arbitrage_without_problems() -> None:
-    state = CheckArbitrageState(facts=FACTS, detail="No arbitrage found.")
-    assert "No arbitrage found." in describe_arbitrage(state, None).about
+    state = CheckArbitrageState(facts=FACTS, title="No problems", detail="All is well.")
+    assert "No problems. All is well." in describe_arbitrage(state, None).about
 
 
 def test_every_ticker_screen_can_be_explained_before_it_has_data() -> None:
