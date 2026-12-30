@@ -20,13 +20,13 @@ def test_demo_flag() -> None:
 
 def test_uses_the_cpp_tree_if_it_is_installed() -> None:
     pytest.importorskip("vol_native", reason="the C++ package is not installed")
-    assert type(build_american_tree()).__name__ == "NativeBinomialTree"
+    assert type(build_american_tree(500)).__name__ == "NativeBinomialTree"
 
 
 def test_uses_the_python_tree_without_the_cpp_package(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delitem(sys.modules, ADAPTER, raising=False)
     monkeypatch.setitem(sys.modules, "vol_native", None)  # makes importing it fail
-    assert isinstance(build_american_tree(), BinomialTree)
+    assert isinstance(build_american_tree(500), BinomialTree)
 
 
 def test_both_trees_use_the_number_of_steps_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:

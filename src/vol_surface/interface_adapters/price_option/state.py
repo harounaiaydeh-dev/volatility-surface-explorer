@@ -18,6 +18,5 @@ class PriceOptionState:
     price: str = ""
     standard_error: str = ""
     greeks: tuple[GreekState, ...] = ()  # in display order
-    greeks_note: str = ""
     error: str = ""
     field_errors: Mapping[str, str] = field(default_factory=dict)

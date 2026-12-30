@@ -24,7 +24,6 @@ class PriceOptionPresenter(PriceOptionOutputBoundary):
 
     def present_success(self, output_data: PriceOptionOutputData) -> None:
         error = output_data.standard_error
-        borrowed_greeks = output_data.greeks_model != output_data.model
         self._view_model.update(
             PriceOptionState(
                 price=_format(output_data.price),
@@ -38,12 +37,6 @@ class PriceOptionPresenter(PriceOptionOutputBoundary):
                     GreekState("Vega", _format(output_data.vega / 100), "per 1% volatility"),
                     GreekState("Theta", _format(output_data.theta / 365), "per day"),
                     GreekState("Rho", _format(output_data.rho / 100), "per 1% interest rate"),
-                ),
-                greeks_note=(
-                    f"{output_data.model} does not calculate Greeks. "
-                    f"These are from {output_data.greeks_model}."
-                    if borrowed_greeks
-                    else ""
                 ),
             )
         )

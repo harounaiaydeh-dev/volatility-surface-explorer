@@ -8,10 +8,8 @@ from enum import Enum
 class PriceOptionOutputData:
     """Greeks are raw derivatives: vega and rho per 1.00 change, theta per year."""
 
-    model: str
     price: float
     standard_error: float | None  # None when the model is exact
-    greeks_model: str  # differs from `model` when that model has no Greeks of its own
     delta: float
     gamma: float
     vega: float

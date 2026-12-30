@@ -6,10 +6,8 @@ from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOptionOutputData
 
 OUTPUT = PriceOptionOutputData(
-    model="A",
     price=1234.56789,
     standard_error=None,
-    greeks_model="A",
     delta=0.63683,
     gamma=0.0187620,
     vega=37.524,
@@ -38,11 +36,10 @@ def test_formats_results_in_quoted_units() -> None:
     )
 
 
-def test_shows_standard_error_and_where_greeks_came_from() -> None:
+def test_shows_the_standard_error() -> None:
     presenter, view_model = setup()
-    presenter.present_success(replace(OUTPUT, standard_error=0.04677, greeks_model="B"))
+    presenter.present_success(replace(OUTPUT, standard_error=0.04677))
     assert view_model.state.standard_error == "± 0.0468 standard error"
-    assert "from B" in view_model.state.greeks_note
 
 
 def test_never_shows_negative_zero() -> None:

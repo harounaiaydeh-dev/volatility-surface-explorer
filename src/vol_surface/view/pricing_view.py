@@ -21,7 +21,7 @@ from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.greek_tile import GreekTile
 from vol_surface.view.segmented_control import SegmentedControl
-from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, NO_VALUE, show_text
+from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, NO_VALUE
 from vol_surface.view.text_field import TextField
 
 # (field name, label, starting value)
@@ -65,12 +65,9 @@ class PricingView(QWidget):
         self._greek_grid.setSpacing(12)
         for column in range(6):
             self._greek_grid.setColumnStretch(column, 1)
-        self.greeks_note = QLabel()
-        self.greeks_note.setStyleSheet(MUTED_STYLE)
         for label in (self.price, self.price_note):
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        for label in (self.greeks_note, self.price_note):
-            label.setWordWrap(True)
+        self.price_note.setWordWrap(True)
 
         layout = QHBoxLayout(self)
         layout.addWidget(self._build_form(), 1, Qt.AlignmentFlag.AlignTop)
@@ -111,7 +108,6 @@ class PricingView(QWidget):
         column.addSpacing(8)
         column.addWidget(heading)
         column.addLayout(self._greek_grid)
-        column.addWidget(self.greeks_note)
         column.addStretch()
         return column
 
@@ -127,7 +123,6 @@ class PricingView(QWidget):
         self.price.setText(state.price or NO_VALUE)
         self.price_note.setText(state.error or state.standard_error)
         self.price_note.setStyleSheet(ERROR_STYLE if state.error else MUTED_STYLE)
-        show_text(self.greeks_note, state.greeks_note)
         for name, field in self.fields.items():
             field.show_error(state.field_errors.get(name, ""))
 

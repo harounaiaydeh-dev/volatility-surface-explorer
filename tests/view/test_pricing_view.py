@@ -76,21 +76,28 @@ def test_enter_key_does_not_wait(view: PricingView) -> None:
     assert view.price.text() == "14.2313"
 
 
-def test_monte_carlo_shows_its_error_and_greeks_note(view: PricingView) -> None:
+def test_every_model_shows_greeks(view: PricingView) -> None:
+    for _ in range(2):
+        for name, button in view.model.buttons.items():
+            button.click()
+            QApplication.processEvents()
+            assert NO_VALUE not in greeks(view).values(), name
+            assert float(greeks(view)["Delta"]) == pytest.approx(0.6368, abs=0.02), name
+            assert all(tile.value.isVisible() for tile in view.greeks.values()), name
+
+
+def test_monte_carlo_shows_its_error(view: PricingView) -> None:
     view.model.buttons["Monte Carlo"].click()
     assert float(view.price.text()) == pytest.approx(10.45, abs=0.5)
     assert "standard error" in view.price_note.text()
-    assert "Black-Scholes" in view.greeks_note.text()
 
 
-def test_american_put_is_worth_more_and_borrows_its_greeks(view: PricingView) -> None:
+def test_american_put_has_its_own_price_and_greeks(view: PricingView) -> None:
     view.option_type.buttons["put"].click()
     view.model.buttons["American tree"].click()
     assert float(view.price.text()) == pytest.approx(6.09, abs=0.005)  # 5.5735 if European
+    assert float(greeks(view)["Delta"]) == pytest.approx(-0.411, abs=0.002)  # -0.3632 if European
     assert not view.price_note.text()
-    assert view.greeks_note.text() == (
-        "American tree does not calculate Greeks. These are from Black-Scholes."
-    )
 
 
 def test_american_tree_reports_extreme_inputs(view: PricingView) -> None:

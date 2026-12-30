@@ -15,7 +15,8 @@ from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOp
 class PriceOptionInteractor(PriceOptionInputBoundary):
     """Models are looked up by name, so adding one needs no change here.
 
-    A model with no entry in `greeks_calculators` uses the `default_greeks` entry.
+    Each model needs Greeks of its own. Another model's can be far off, such as the
+    European ones for an American put that is close to being exercised.
     """
 
     def __init__(
@@ -23,14 +24,12 @@ class PriceOptionInteractor(PriceOptionInputBoundary):
         presenter: PriceOptionOutputBoundary,
         models: Mapping[str, PricingModel],
         greeks_calculators: Mapping[str, GreeksCalculator],
-        default_greeks: str,
     ) -> None:
-        if default_greeks not in greeks_calculators:
-            raise ValueError(f"no Greeks calculator named {default_greeks!r}")
+        if models.keys() != greeks_calculators.keys():
+            raise ValueError("every model needs a Greeks calculator with the same name")
         self._presenter = presenter
         self._models = models
         self._greeks_calculators = greeks_calculators
-        self._default_greeks = default_greeks
 
     def execute(self, input_data: PriceOptionInputData) -> None:
         problems: dict[str, InputProblem] = {}
@@ -56,15 +55,11 @@ class PriceOptionInteractor(PriceOptionInputBoundary):
         contract = OptionContract(strike, time_to_expiry, OptionType(input_data.option_type))
         market = MarketInputs(spot, rate, dividend_yield)
         model = self._models[input_data.model]
-        greeks_model = (
-            input_data.model
-            if input_data.model in self._greeks_calculators
-            else self._default_greeks
-        )
+        calculator = self._greeks_calculators[input_data.model]
 
         try:
             estimate = model.price(contract, market, volatility)
-            greeks = self._greeks_calculators[greeks_model].greeks(contract, market, volatility)
+            greeks = calculator.greeks(contract, market, volatility)
         except (ArithmeticError, ValueError):  # overflow, or log and division of a rounded zero
             self._presenter.present_calculation_failure()
             return
@@ -84,10 +79,8 @@ class PriceOptionInteractor(PriceOptionInputBoundary):
 
         self._presenter.present_success(
             PriceOptionOutputData(
-                model=input_data.model,
                 price=estimate.value,
                 standard_error=estimate.standard_error,
-                greeks_model=greeks_model,
                 delta=greeks.delta,
                 gamma=greeks.gamma,
                 vega=greeks.vega,

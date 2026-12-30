@@ -4,10 +4,11 @@ from dataclasses import replace
 
 import pytest
 
+from vol_surface.domain.greeks import Greeks
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionContract
 from vol_surface.domain.pricing.black_scholes import BlackScholes
-from vol_surface.domain.pricing.pricing_model import PriceEstimate, PricingModel
+from vol_surface.domain.pricing.pricing_model import GreeksCalculator, PriceEstimate, PricingModel
 from vol_surface.use_cases.price_option.input_data import PriceOptionInputData
 from vol_surface.use_cases.price_option.interactor import PriceOptionInteractor
 from vol_surface.use_cases.price_option.output_boundary import PriceOptionOutputBoundary
@@ -30,7 +31,7 @@ class FakePresenter(PriceOptionOutputBoundary):
         self.calls.append("failure")
 
 
-class StubModel(PricingModel):
+class StubModel(PricingModel, GreeksCalculator):
     def __init__(self, value: float) -> None:
         self.value = value
 
@@ -39,15 +40,17 @@ class StubModel(PricingModel):
     ) -> PriceEstimate:
         return PriceEstimate(self.value, 0.5)
 
+    def greeks(self, contract: OptionContract, market: MarketInputs, volatility: float) -> Greeks:
+        return Greeks(0.1, 0.2, 0.3, 0.4, 0.5)
+
 
 def run(input_data: PriceOptionInputData) -> object:
     presenter = FakePresenter()
-    exact = BlackScholes()
+    models = {"exact": BlackScholes(), "stub": StubModel(7.0), "broken": StubModel(math.nan)}
     PriceOptionInteractor(
         presenter,
-        models={"exact": exact, "stub": StubModel(7.0), "broken": StubModel(math.nan)},
-        greeks_calculators={"exact": exact},
-        default_greeks="exact",
+        models=models,
+        greeks_calculators=models,
     ).execute(input_data)
     assert len(presenter.calls) == 1
     return presenter.calls[0]
@@ -59,15 +62,21 @@ def test_prices_with_the_chosen_model(option_type: str, price: float) -> None:
     assert isinstance(result, PriceOptionOutputData)
     assert result.price == pytest.approx(price, abs=5e-5)
     assert result.standard_error is None
-    assert (result.model, result.greeks_model) == ("exact", "exact")
+    assert result.delta == pytest.approx(0.6368 if option_type == "call" else -0.3632, abs=5e-5)
 
 
-def test_model_without_greeks_uses_the_default_calculator() -> None:
+def test_greeks_come_from_the_chosen_model() -> None:
     result = run(replace(VALID, model="stub"))
     assert isinstance(result, PriceOptionOutputData)
     assert (result.price, result.standard_error) == (7.0, 0.5)
-    assert (result.model, result.greeks_model) == ("stub", "exact")
-    assert result.delta == pytest.approx(0.6368, abs=5e-5)
+    greeks = (result.delta, result.gamma, result.vega, result.theta, result.rho)
+    assert greeks == (0.1, 0.2, 0.3, 0.4, 0.5)
+
+
+def test_every_model_needs_greeks() -> None:
+    exact = BlackScholes()
+    with pytest.raises(ValueError, match="Greeks"):
+        PriceOptionInteractor(FakePresenter(), {"a": exact, "b": exact}, {"a": exact})
 
 
 @pytest.mark.parametrize("field", ["spot", "strike", "time_to_expiry", "volatility"])

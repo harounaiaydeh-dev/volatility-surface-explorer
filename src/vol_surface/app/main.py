@@ -25,7 +25,8 @@ from vol_surface.domain.pricing.binomial_tree import BinomialTree
 from vol_surface.domain.pricing.black_scholes import BlackScholes
 from vol_surface.domain.pricing.bounds import american_price_bounds
 from vol_surface.domain.pricing.monte_carlo import MonteCarlo
-from vol_surface.domain.pricing.pricing_model import PricingModel
+from vol_surface.domain.pricing.pricing_model import GreeksCalculator, PricingModel
+from vol_surface.domain.pricing.tree_greeks import TreeGreeks
 from vol_surface.domain.solvers.bisection import BisectionSolver
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
 from vol_surface.interface_adapters.build_surface.presenter import BuildSurfacePresenter
@@ -59,6 +60,8 @@ from vol_surface.view.surface_view import SurfaceView
 INTEREST_RATE = 0.04  # annual; change this if market rates move a lot
 CACHE_MAX_AGE = timedelta(minutes=15)
 
+PRICING_TREE_STEPS = 500
+
 # Finding one volatility takes about 20 prices. With this many steps it is right to within
 # about 0.05 percentage points, which is far less than the bid-ask spread leaves open.
 SURFACE_TREE_STEPS = 200
@@ -83,7 +86,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def build_american_tree(steps: int = 500) -> PricingModel:
+def build_american_tree(steps: int) -> PricingModel:
     """The C++ version if it is installed, otherwise the Python one. Both give the same prices."""
     try:
         from vol_surface.data_access.native_binomial_tree import NativeBinomialTree
@@ -93,18 +96,23 @@ def build_american_tree(steps: int = 500) -> PricingModel:
 
 
 def build_pricing_view() -> PricingView:
-    black_scholes = BlackScholes()
+    black_scholes, monte_carlo = BlackScholes(), MonteCarlo()
+    american_tree = build_american_tree(PRICING_TREE_STEPS)
     models: dict[str, PricingModel] = {
         "Black-Scholes": black_scholes,
-        "Monte Carlo": MonteCarlo(),
-        "American tree": build_american_tree(),
+        "Monte Carlo": monte_carlo,
+        "American tree": american_tree,
+    }
+    greeks_calculators: dict[str, GreeksCalculator] = {
+        "Black-Scholes": black_scholes,
+        "Monte Carlo": monte_carlo,
+        "American tree": TreeGreeks(american_tree, PRICING_TREE_STEPS),
     }
     view_model = ViewModel(PriceOptionState())
     interactor = PriceOptionInteractor(
         presenter=PriceOptionPresenter(view_model),
         models=models,
-        greeks_calculators={"Black-Scholes": black_scholes},
-        default_greeks="Black-Scholes",
+        greeks_calculators=greeks_calculators,
     )
     return PricingView(PriceOptionController(interactor), view_model, list(models))
 
