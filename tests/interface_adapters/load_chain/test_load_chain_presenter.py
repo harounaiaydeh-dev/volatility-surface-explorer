@@ -5,7 +5,13 @@ import pytest
 
 from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.interface_adapters.load_chain.presenter import LoadChainPresenter
-from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState
+from vol_surface.interface_adapters.load_chain.state import (
+    COLUMNS,
+    ExpiryState,
+    LoadChainState,
+    QuoteState,
+    StrikeState,
+)
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.filtered_chain import LoadProblem
 from vol_surface.use_cases.load_chain.output_data import (
@@ -43,8 +49,37 @@ def test_formats_a_chain() -> None:
         ),
         detail="Left out: 2 too odd, 1 too old.",
         rows=(("2030-01-18", "1,200.00", "Put", "9.50", "10.00", "1,500", "0"),),
+        spot=1234.5,
+        expiries=(
+            ExpiryState(
+                "2030-01-18",
+                (
+                    StrikeState(
+                        1200,
+                        put=QuoteState(1500, 0, "Put: 9.50 bid, 10.00 ask, 1,500 traded, 0 open"),
+                    ),
+                ),
+            ),
+        ),
     )
     assert len(state.rows[0]) == len(COLUMNS)
+
+
+def test_groups_quotes_by_expiry_and_strike() -> None:
+    near, far = date(2030, 1, 18), date(2030, 2, 15)
+    quotes = (
+        QuoteOutputData(far, 90, "call", 1, 2, 5, 6),
+        QuoteOutputData(near, 110, "put", 1, 2, 3, 4),
+        QuoteOutputData(near, 100, "put", 1, 2, 7, 8),
+        QuoteOutputData(near, 110, "call", 1, 2, 9, 10),
+    )
+    expiries = present(replace(OUTPUT, quotes=quotes)).expiries
+    assert [expiry.label for expiry in expiries] == ["2030-01-18", "2030-02-15"]
+    first, second = expiries[0].strikes
+    assert (first.strike, first.call) == (100, None)
+    assert first.put is not None and first.put.open_interest == 8
+    assert second.call is not None and second.call.volume == 9
+    assert second.put is not None and second.put.volume == 3
 
 
 @pytest.mark.parametrize(
