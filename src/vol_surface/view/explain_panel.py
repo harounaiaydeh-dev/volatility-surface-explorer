@@ -4,7 +4,6 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -29,7 +28,7 @@ WIDTH = 340
 _FIRST_QUESTION = "Explain what I am looking at."
 
 
-class ExplainPanel(QFrame):
+class ExplainPanel(QWidget):
     # Moves state from the worker's thread to the UI thread, as in ChainView.
     _state_changed = Signal(object)
 
@@ -37,7 +36,6 @@ class ExplainPanel(QFrame):
         self, controller: ExplainScreenController, view_model: ViewModel[ExplainScreenState]
     ) -> None:
         super().__init__()
-        self.setObjectName("explainPanel")
         self.setFixedWidth(WIDTH)
         self._controller = controller
         self._state = view_model.state
@@ -70,6 +68,7 @@ class ExplainPanel(QFrame):
         bar.valueChanged.connect(self._scrolled)
 
         self.question = QLineEdit()
+        self.question.setObjectName("sentence")
         self.question.setPlaceholderText("Ask about this screen")
         self.question.returnPressed.connect(self._ask_typed)
         self.send = QPushButton("Ask")
@@ -85,7 +84,7 @@ class ExplainPanel(QFrame):
         note.setStyleSheet(MUTED_STYLE)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 12, 20)
+        layout.setContentsMargins(0, 12, 32, 0)
         layout.setSpacing(12)
         layout.addWidget(self.area, 1)
         layout.addLayout(row)

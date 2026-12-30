@@ -12,32 +12,29 @@ FONTS = Path(__file__).parent / "fonts"
 TYPEFACE = "Instrument Sans"
 TEXT_SIZE = 15  # pixels
 
-SIDEBAR = "#0d0f14"
-BACKGROUND = "#12151b"
-CARD = "#1b1f27"
-FIELD = "#252a34"
-BORDER = "#323947"
-TEXT = "#e9ecf1"
-MUTED = "#98a1b0"
-ACCENT = "#45c3aa"
-ACCENT_HOVER = "#62d3bc"
-ON_ACCENT = "#08211c"  # text on top of the accent colour
-ERROR = "#f0787a"
-SMILE = "#f5b352"  # the chosen expiry, on every chart
-COMPARED = "#4f93ee"  # the expiry it is compared with
-CALLS = "#27a68f"  # these two stay apart for colour-blind readers too
-PUTS = "#8f8cf0"
-BUY = "#4f93ee"  # so do these
-SELL = "#e07b39"
+BACKGROUND = "#0b0b0c"  # of everything. What belongs together is held together by space alone
+RAISED = "#1e1d1b"  # what lies on top of something else, such as a list that drops down
+LINE = "#6b6762"  # around or below what can be used
+FAINT = "#33312e"  # lines that only guide the eye
+TEXT = "#f6f3ee"
+MUTED = "#aaa6a0"
+ACCENT = "#f58a35"
+ERROR = "#ff7d7d"
+WARNING = "#ffc76b"
+CHOSEN = "#ffffff"  # the chosen expiry, on every chart
+COMPARED = "#8aa9ff"  # the expiry it is compared with
+CALLS, PUTS = "#f58a35", "#8aa9ff"  # these stay apart for colour-blind readers too
+SELL, BUY = CALLS, PUTS
 
 ITEM_PADDING_X, ITEM_PADDING_Y = 12, 10  # of a list item, in pixels
 
-# Low to high volatility. One hue, so that height alone decides the colour.
-SURFACE_RAMP = ("#177564", "#1d8d79", "#27a68f", "#45c3aa", "#84dac7", "#c2efe4")
+# Low to high volatility, like metal that heats up. Always lighter, so that the order shows
+# without telling the hues apart.
+SURFACE_RAMP = ("#8a2413", "#b5321a", "#d94d1e", "#f7913a", "#ffdc96")
 
 ERROR_STYLE = f"color: {ERROR};"
 MUTED_STYLE = f"color: {MUTED};"
-WARNING_STYLE = f"color: {SMILE};"
+WARNING_STYLE = f"color: {WARNING};"
 
 NO_VALUE = "\N{EN DASH}"  # stands in for a number that could not be worked out
 
@@ -45,44 +42,36 @@ _STYLESHEET = f"""
 QWidget {{ color: {TEXT}; font-size: {TEXT_SIZE}px; }}
 QMainWindow, QStackedWidget {{ background: {BACKGROUND}; }}
 QLabel {{ background: transparent; }}
-
-QFrame#card {{
-    background: {CARD};
-    border: 1px solid {BORDER};
-    border-radius: 12px;
-}}
-QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 18px; font-weight: 600; }}
-
-QFrame#explainPanel {{
-    background: {SIDEBAR};
-    border: none;
-    border-left: 1px solid {BORDER};
-}}
+QLabel#appTitle, QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 18px; font-weight: 600; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
-QLabel#question {{ background: {FIELD}; border-radius: 8px; padding: 8px 12px; }}
-QPushButton#explain {{
-    background: {CARD};
-    color: {TEXT};
-    border-color: {BORDER};
-    font-weight: 500;
-}}
-QPushButton#explain:hover {{ border-color: {MUTED}; }}
-QPushButton#explain:focus {{ border-color: {TEXT}; }}
-QPushButton#explain:checked {{ color: {ACCENT}; border-color: {ACCENT}; }}
-QLabel#appTitle {{ font-size: 18px; font-weight: 600; }}
+QLabel#question {{ background: {RAISED}; border-radius: 12px; padding: 8px 14px; }}
 
-QLineEdit, QComboBox {{
-    background: {FIELD};
-    border: 1px solid {BORDER};
-    border-radius: 8px;
-    padding: 0 12px;
-    min-height: 34px;
+QLineEdit {{
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid {LINE};
+    min-height: 32px;
+    font-size: 18px;
+    font-weight: 600;
     selection-background-color: {ACCENT};
-    selection-color: {ON_ACCENT};
+    selection-color: {BACKGROUND};
 }}
-QLineEdit:hover, QComboBox:hover {{ border-color: {MUTED}; }}
-QLineEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
+QLineEdit:hover {{ border-color: {MUTED}; }}
+QLineEdit:focus {{ border-color: {ACCENT}; }}
 QLineEdit[invalid="true"] {{ border-color: {ERROR}; }}
+QLineEdit#ticker {{ font-size: 24px; font-weight: 700; }}
+QLineEdit#sentence {{ font-size: {TEXT_SIZE}px; font-weight: 400; }}
+
+QComboBox {{
+    background: transparent;
+    border: 1px solid {LINE};
+    border-radius: 17px;
+    padding: 0 16px;
+    min-height: 32px;
+    font-weight: 600;
+}}
+QComboBox:hover {{ border-color: {MUTED}; }}
+QComboBox:focus {{ border-color: {ACCENT}; }}
 QComboBox::drop-down {{ border: none; width: 32px; }}
 QComboBox::down-arrow {{
     image: url("{(ICONS / "chevron.svg").as_posix()}");
@@ -90,56 +79,53 @@ QComboBox::down-arrow {{
     height: 14px;
 }}
 QComboBox QAbstractItemView {{
-    background: {FIELD};
-    border: 1px solid {BORDER};
+    background: {RAISED};
+    border: 1px solid {LINE};
     outline: none;
-    selection-background-color: {ACCENT};
-    selection-color: {ON_ACCENT};
+    selection-background-color: {TEXT};
+    selection-color: {BACKGROUND};
 }}
 
 QPushButton {{
-    background: {ACCENT};
-    color: {ON_ACCENT};
-    border: 1px solid {ACCENT};
-    border-radius: 8px;
+    background: transparent;
+    color: {TEXT};
+    border: 1px solid {LINE};
+    border-radius: 17px;
     padding: 0 18px;
-    min-height: 34px;
+    min-height: 32px;
     font-weight: 600;
 }}
-QPushButton:hover {{ background: {ACCENT_HOVER}; }}
-QPushButton:focus {{ border-color: {TEXT}; }}
-QPushButton:disabled {{ background: {FIELD}; border-color: {BORDER}; color: {MUTED}; }}
+QPushButton:hover {{ border-color: {TEXT}; }}
+QPushButton:checked, QPushButton#main {{
+    background: {TEXT};
+    color: {BACKGROUND};
+    border: 2px solid {TEXT};
+    padding: 0 17px;
+    min-height: 30px;
+}}
+QPushButton:focus, QPushButton#main:focus {{ border-color: {ACCENT}; }}
+QPushButton:disabled, QPushButton#main:disabled {{
+    background: transparent;
+    border-color: {FAINT};
+    color: {MUTED};
+}}
 
 QPushButton#navigation {{
     background: transparent;
     color: {MUTED};
-    border-color: transparent;
+    border: 1px solid transparent;
     padding: 0 14px;
     min-height: 38px;
-    font-size: 16px;
+    font-size: 17px;
 }}
 QPushButton#navigation:hover, QPushButton#navigation:checked {{ color: {TEXT}; }}
-QPushButton#navigation:focus {{ border-color: {MUTED}; }}
-
-QFrame#segments {{ background: {FIELD}; border: 1px solid {BORDER}; border-radius: 8px; }}
-QPushButton#segment {{
-    background: transparent;
-    color: {MUTED};
-    border-color: transparent;
-    border-radius: 6px;
-    padding: 0 12px;
-    min-height: 26px;
-}}
-QPushButton#segment:hover {{ color: {TEXT}; }}
-QPushButton#segment:checked {{ background: {BORDER}; color: {ACCENT}; }}
-QPushButton#segment:focus {{ border-color: {TEXT}; }}
+QPushButton#navigation:focus {{ border-color: {ACCENT}; }}
 
 QTableWidget {{
-    background: {CARD};
-    border: 1px solid {BORDER};
-    border-radius: 12px;
+    background: transparent;
+    border: none;
     outline: none;
-    selection-background-color: {FIELD};
+    selection-background-color: {RAISED};
     selection-color: {TEXT};
 }}
 QHeaderView {{ background: transparent; }}
@@ -147,7 +133,7 @@ QHeaderView::section {{
     background: transparent;
     color: {MUTED};
     border: none;
-    border-bottom: 1px solid {BORDER};
+    border-bottom: 1px solid {LINE};
     padding: 10px 15px;
 }}
 QHeaderView::section:hover {{ color: {TEXT}; }}
@@ -159,22 +145,22 @@ QHeaderView::up-arrow, QHeaderView::down-arrow {{
 }}
 QHeaderView::up-arrow {{ image: url("{(ICONS / "sort-up.svg").as_posix()}"); }}
 QHeaderView::down-arrow {{ image: url("{(ICONS / "sort-down.svg").as_posix()}"); }}
-QTableWidget::item {{ padding: 0 12px; border-bottom: 1px solid {FIELD}; }}
+QTableWidget::item {{ padding: 0 12px; border-bottom: 1px solid {RAISED}; }}
 
 QListWidget {{ background: transparent; border: none; outline: none; }}
 QListWidget::item {{
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 12px;
     padding: {ITEM_PADDING_Y}px {ITEM_PADDING_X}px;
     color: {MUTED};
 }}
 QListWidget::item:hover {{ color: {TEXT}; }}
-QListWidget::item:selected {{ background: {FIELD}; color: {TEXT}; }}
-QListWidget:focus::item:selected {{ border-color: {MUTED}; }}
+QListWidget::item:selected {{ background: {RAISED}; color: {TEXT}; }}
+QListWidget:focus::item:selected {{ border-color: {LINE}; }}
 
 QScrollBar:vertical {{ background: transparent; width: 12px; }}
 QScrollBar:horizontal {{ background: transparent; height: 12px; }}
-QScrollBar::handle {{ background: {BORDER}; border-radius: 4px; margin: 2px; }}
+QScrollBar::handle {{ background: {LINE}; border-radius: 4px; margin: 2px; }}
 QScrollBar::handle:vertical {{ min-height: 32px; }}
 QScrollBar::handle:horizontal {{ min-width: 32px; }}
 QScrollBar::handle:hover {{ background: {MUTED}; }}
@@ -182,13 +168,8 @@ QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
 QSplitter::handle {{ background: transparent; }}
-QLabel#readout {{
-    background: {FIELD};
-    border: 1px solid {BORDER};
-    border-radius: 8px;
-    padding: 8px 10px;
-}}
-QToolTip {{ background: {FIELD}; color: {TEXT}; border: 1px solid {BORDER}; padding: 6px; }}
+QLabel#readout {{ background: {RAISED}; border-radius: 12px; padding: 8px 12px; }}
+QToolTip {{ background: {RAISED}; color: {TEXT}; border: 1px solid {LINE}; padding: 6px; }}
 """
 
 
@@ -200,14 +181,14 @@ def apply_theme(app: QApplication) -> None:
     palette = app.palette()
     for role, color in (
         (QPalette.ColorRole.Window, BACKGROUND),
-        (QPalette.ColorRole.Base, CARD),
-        (QPalette.ColorRole.Button, FIELD),
+        (QPalette.ColorRole.Base, BACKGROUND),
+        (QPalette.ColorRole.Button, RAISED),
         (QPalette.ColorRole.ButtonText, TEXT),
         (QPalette.ColorRole.Text, TEXT),
         (QPalette.ColorRole.WindowText, TEXT),
         (QPalette.ColorRole.PlaceholderText, MUTED),
         (QPalette.ColorRole.Highlight, ACCENT),
-        (QPalette.ColorRole.HighlightedText, ON_ACCENT),
+        (QPalette.ColorRole.HighlightedText, BACKGROUND),
     ):
         palette.setColor(role, QColor(color))
     app.setPalette(palette)

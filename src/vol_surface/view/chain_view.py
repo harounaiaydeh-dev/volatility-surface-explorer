@@ -75,6 +75,7 @@ class ChainView(ExplainableScreen):
         results.addWidget(self._pages, 1)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(20)
         layout.addWidget(self.header)
         layout.addWidget(self.results, 1)
         layout.addStretch(0)  # keeps the rest at the top while the results are hidden

@@ -6,13 +6,13 @@ from PySide6.QtCore import Qt
 
 from vol_surface.interface_adapters.check_arbitrage.state import MoveChart, Point, PriceChart
 from vol_surface.view.hover_plot import HoverPlot
-from vol_surface.view.style import BUY, CARD, MUTED, SELL, TEXT
+from vol_surface.view.style import BACKGROUND, BUY, MUTED, SELL, TEXT
 
 _NEIGHBOURS = 3  # strikes to show on either side of those in the trade
 
 
 def _marker(color: str) -> pg.ScatterPlotItem:
-    return pg.ScatterPlotItem(size=13, brush=color, pen=pg.mkPen(CARD, width=2))
+    return pg.ScatterPlotItem(size=13, brush=color, pen=pg.mkPen(BACKGROUND, width=2))
 
 
 def _label(color: str, anchor: tuple[float, float]) -> pg.TextItem:
@@ -111,7 +111,7 @@ class MovePlot(HoverPlot):
         self.near, self.far = _marker(BUY), _marker(SELL)
         self._near_label = _label(BUY, (0.5, 1.4))
         self._far_label = _label(SELL, (0.5, -0.4))
-        self._cursor = pg.ScatterPlotItem(size=9, brush=TEXT, pen=pg.mkPen(CARD, width=2))
+        self._cursor = pg.ScatterPlotItem(size=9, brush=TEXT, pen=pg.mkPen(BACKGROUND, width=2))
         for item in (
             self._line,
             self.limit,

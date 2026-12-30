@@ -7,25 +7,27 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 
 from vol_surface.view.readout import Readout
-from vol_surface.view.style import BORDER, CARD, MUTED
+from vol_surface.view.style import BACKGROUND, MUTED
 
 
 class HoverPlot(pg.PlotWidget):  # type: ignore[misc]
     """Reads out whatever the mouse is over. Can mark the spot price."""
 
     def __init__(self, bottom: str, left: str, left_axis: pg.AxisItem | None = None) -> None:
-        super().__init__(background=CARD, axisItems={"left": left_axis} if left_axis else None)
+        super().__init__(
+            background=BACKGROUND, axisItems={"left": left_axis} if left_axis else None
+        )
         plot = self.getPlotItem()
         plot.setLabel("bottom", bottom, color=MUTED)
         plot.setLabel("left", left, color=MUTED)
-        plot.showGrid(x=True, y=True, alpha=0.15)
         plot.hideButtons()
         plot.setMenuEnabled(False)
         plot.setMouseEnabled(x=False, y=False)  # a stray drag or scroll would lose the data
         for name in ("bottom", "left"):
-            plot.getAxis(name).setPen(BORDER)
+            plot.getAxis(name).setPen(None)  # just the numbers, without a line or marks
+            plot.getAxis(name).setTickPen(None)
             plot.getAxis(name).setTextPen(MUTED)
-            plot.getAxis(name).setStyle(maxTickLevel=0)  # grid lines only where there is a label
+            plot.getAxis(name).setStyle(maxTickLevel=0)
 
         self.readout = Readout(self)
         self.spot = pg.InfiniteLine(

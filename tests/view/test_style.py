@@ -19,29 +19,21 @@ def contrast(first: str, second: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
-@pytest.mark.parametrize("background", [style.SIDEBAR, style.BACKGROUND, style.CARD, style.FIELD])
-@pytest.mark.parametrize("text", [style.TEXT, style.MUTED, style.ERROR])
+@pytest.mark.parametrize("background", [style.BACKGROUND, style.RAISED])
+@pytest.mark.parametrize("text", [style.TEXT, style.MUTED, style.ERROR, style.WARNING])
 def test_text_is_readable(text: str, background: str) -> None:
     assert contrast(text, background) >= 4.5
-
-
-@pytest.mark.parametrize("background", [style.ACCENT, style.ACCENT_HOVER])
-def test_button_text_is_readable(background: str) -> None:
-    assert contrast(style.ON_ACCENT, background) >= 4.5
 
 
 def test_surface_gets_lighter_with_volatility() -> None:
     ramp = [luminance(color) for color in style.SURFACE_RAMP]
     assert ramp == sorted(ramp)
-    assert contrast(style.SURFACE_RAMP[0], style.CARD) >= 2  # the low end stays visible
+    assert contrast(style.SURFACE_RAMP[0], style.BACKGROUND) >= 2  # the low end stays visible
 
 
-def test_selected_segment_is_readable() -> None:
-    assert contrast(style.ACCENT, style.BORDER) >= 4.5
-
-
-def test_smile_stands_out_from_the_card() -> None:
-    assert contrast(style.SMILE, style.CARD) >= 3
+@pytest.mark.parametrize("mark", [style.LINE, style.ACCENT, style.CHOSEN, style.COMPARED])
+def test_marks_stand_out(mark: str) -> None:
+    assert contrast(mark, style.BACKGROUND) >= 3  # what WCAG asks of anything but text
 
 
 @pytest.mark.parametrize("weight", [QFont.Weight.Normal, QFont.Weight.Medium, QFont.Weight.Bold])

@@ -7,7 +7,7 @@ import pyqtgraph as pg
 
 from vol_surface.interface_adapters.load_chain.state import QuoteState, StrikeState
 from vol_surface.view.hover_plot import HoverPlot
-from vol_surface.view.style import CALLS, FIELD, MUTED, PUTS
+from vol_surface.view.style import CALLS, MUTED, PUTS, RAISED
 
 _BAR_SHARE = 0.7  # of the distance between two strikes
 _THINNEST_BAR = 0.003  # of the chart's width, so that a bar never gets too thin to see
@@ -33,7 +33,7 @@ class ChainPlot(HoverPlot):
         self._bar_width = 1.0
         self.calls = pg.BarGraphItem(x=[], height=[], width=1, brush=CALLS, pen=None)
         self.puts = pg.BarGraphItem(x=[], height=[], width=1, brush=PUTS, pen=None)
-        self._highlight = pg.LinearRegionItem(movable=False, brush=FIELD, pen=pg.mkPen(None))
+        self._highlight = pg.LinearRegionItem(movable=False, brush=RAISED, pen=pg.mkPen(None))
         self._highlight.setZValue(-20)  # behind the bars and the grid
         zero = pg.InfiniteLine(pos=0, angle=0, pen=pg.mkPen(MUTED, width=1))
         self.spot.setZValue(10)  # in front of the bars

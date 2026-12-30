@@ -5,7 +5,7 @@ import pyqtgraph as pg
 
 from vol_surface.interface_adapters.build_surface.state import SmileState
 from vol_surface.view.hover_plot import HoverPlot
-from vol_surface.view.style import BORDER, CARD, COMPARED, SMILE, TEXT
+from vol_surface.view.style import ACCENT, BACKGROUND, CHOSEN, COMPARED, FAINT
 
 
 def _curve(color: str, symbol: str) -> pg.PlotDataItem:
@@ -14,7 +14,7 @@ def _curve(color: str, symbol: str) -> pg.PlotDataItem:
         symbol=symbol,
         symbolSize=8,
         symbolBrush=color,
-        symbolPen=pg.mkPen(CARD, width=1),
+        symbolPen=pg.mkPen(BACKGROUND, width=1),
         antialias=True,
     )
 
@@ -25,10 +25,10 @@ class SmilePlot(HoverPlot):
     def __init__(self) -> None:
         super().__init__("Strike", "Implied volatility (%)")
         self._smiles: tuple[SmileState, ...] = ()
-        self.curve = _curve(SMILE, "o")
+        self.curve = _curve(CHOSEN, "o")
         self.compared = _curve(COMPARED, "s")
-        self._crosshair = pg.InfiniteLine(angle=90, pen=pg.mkPen(BORDER, width=1))
-        self._marker = pg.ScatterPlotItem(size=12, brush=TEXT, pen=pg.mkPen(CARD, width=2))
+        self._crosshair = pg.InfiniteLine(angle=90, pen=pg.mkPen(FAINT, width=1))
+        self._marker = pg.ScatterPlotItem(size=12, brush=ACCENT, pen=pg.mkPen(BACKGROUND, width=2))
         for item in (self._crosshair, self.compared, self.curve, self._marker):
             self.getPlotItem().addItem(item)
         self.clear_smile()

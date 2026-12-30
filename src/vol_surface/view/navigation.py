@@ -28,6 +28,7 @@ class Navigation(QWidget):
         button = _ScreenButton(text)
         button.setObjectName("navigation")
         button.setCheckable(True)
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click needs no focus ring
         button.setShortcut(f"Ctrl+{position + 1}")  # Qt turns Ctrl into Command on a Mac
         button.setToolTip(button.shortcut().toString(button.shortcut().SequenceFormat.NativeText))
         self._group.addButton(button, position)

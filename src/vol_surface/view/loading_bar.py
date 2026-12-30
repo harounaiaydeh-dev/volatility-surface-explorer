@@ -4,7 +4,7 @@ from PySide6.QtCore import QRectF, QVariantAnimation
 from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import QWidget
 
-from vol_surface.view.style import ACCENT, FIELD
+from vol_surface.view.style import ACCENT, RAISED
 
 _LENGTH = 0.3  # of the full width
 
@@ -37,7 +37,7 @@ class LoadingBar(QWidget):
         if not self.running:
             return
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(FIELD))
+        painter.fillRect(self.rect(), QColor(RAISED))
         left = self._animation.currentValue() * self.width()
         painter.fillRect(QRectF(left, 0, _LENGTH * self.width(), self.height()), QColor(ACCENT))
         painter.end()

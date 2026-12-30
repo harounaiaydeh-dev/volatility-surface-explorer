@@ -33,8 +33,8 @@ class MainWindow(QMainWindow):
         self.panel = panel
         self._grown = 0  # pixels the window was made wider for the panel
         self.explain = QPushButton("Explain")
-        self.explain.setObjectName("explain")
         self.explain.setCheckable(True)
+        self.explain.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click needs no focus ring
         self.explain.setShortcut("Ctrl+E")
         self.explain.setToolTip(
             self.explain.shortcut().toString(self.explain.shortcut().SequenceFormat.NativeText)
@@ -64,7 +64,7 @@ class MainWindow(QMainWindow):
         central = QWidget()
         layout = QVBoxLayout(central)
         layout.setContentsMargins(0, 16, 0, 24)
-        layout.setSpacing(12)
+        layout.setSpacing(20)
         layout.addLayout(top)
         layout.addLayout(self._row, 1)
         self.setCentralWidget(central)
@@ -74,7 +74,6 @@ class MainWindow(QMainWindow):
         layout = screen.layout()
         if layout is not None:  # the window already leaves space around every screen
             layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(12)
         if isinstance(screen, ExplainableScreen):
             screen.context_changed.connect(self._explain_screen)
         if tools is None:

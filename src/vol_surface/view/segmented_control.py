@@ -1,12 +1,12 @@
-"""A row of joined buttons for choosing one of a few options."""
+"""A row of buttons for choosing one of a few options."""
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QPushButton
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QWidget
 
 
-class SegmentedControl(QFrame):
+class SegmentedControl(QWidget):
     """Shows every option at once, unlike a drop-down list. The first starts out selected."""
 
     changed = Signal()
@@ -14,15 +14,14 @@ class SegmentedControl(QFrame):
     def __init__(self, options: Sequence[tuple[str, str]]) -> None:
         """Each option is its text and the value it stands for."""
         super().__init__()
-        self.setObjectName("segments")
         self.buttons: dict[str, QPushButton] = {}
         group = QButtonGroup(self)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(3, 3, 3, 3)
-        layout.setSpacing(3)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
         for text, value in options:
             button = QPushButton(text)
-            button.setObjectName("segment")
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click needs no focus ring
             button.setCheckable(True)
             button.setChecked(not self.buttons)
             group.addButton(button)

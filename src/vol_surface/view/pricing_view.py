@@ -66,7 +66,7 @@ class PricingView(ExplainableScreen):
         self.price_note.setMinimumHeight(18)  # always there, so that the tiles below stay put
         self.greeks: dict[str, GreekTile] = {}
         self._greek_grid = QGridLayout()
-        self._greek_grid.setSpacing(12)
+        self._greek_grid.setSpacing(24)
         for column in range(6):
             self._greek_grid.setColumnStretch(column, 1)
         for label in (self.price, self.price_note):
@@ -74,6 +74,7 @@ class PricingView(ExplainableScreen):
         self.price_note.setWordWrap(True)
 
         layout = QHBoxLayout(self)
+        layout.setSpacing(64)
         layout.addWidget(self._build_form(), 1, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(self._build_results(), 1)
 
@@ -105,7 +106,7 @@ class PricingView(ExplainableScreen):
         for label in (self.price, self.price_note):
             card.body.addWidget(label)
         column = QVBoxLayout()
-        column.setSpacing(12)
+        column.setSpacing(16)
         column.addWidget(card)
         heading = QLabel("How the price reacts")
         heading.setObjectName("sectionTitle")

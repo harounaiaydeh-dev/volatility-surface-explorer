@@ -78,6 +78,7 @@ class ArbitrageView(ExplainableScreen):
         results.addWidget(self._pages, 1)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(20)
         layout.addWidget(self.header)
         layout.addWidget(self.results, 1)
         layout.addStretch(0)  # keeps the rest at the top while the results are hidden
@@ -99,7 +100,7 @@ class ArbitrageView(ExplainableScreen):
         page = QWidget()
         row = QHBoxLayout(page)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(12)
+        row.setSpacing(48)
         row.addWidget(problems, 1)
         row.addWidget(reason, 2)
         return page

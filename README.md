@@ -177,7 +177,7 @@ volatility-surface-explorer/
       greek_tile.py             One Greek on the pricing screen
       text_field.py             Labelled text box with an error message
       segmented_control.py      Row of buttons for choosing one option
-      card.py                   Titled panel, shared by screens
+      card.py                   Title with its contents, shared by screens
       style.py                  Colours, stylesheet and small helpers
       icons/
       fonts/                    Instrument Sans, and the licence it comes with

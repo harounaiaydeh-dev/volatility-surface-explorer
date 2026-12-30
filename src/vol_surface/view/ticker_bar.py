@@ -30,10 +30,12 @@ class TickerBar(QWidget):
         self._worker.failed.connect(self._fail)
 
         self.ticker = QLineEdit(shared.text)
+        self.ticker.setObjectName("ticker")  # the stylesheet finds it by this name
         self.ticker.setPlaceholderText("Ticker")
-        self.ticker.setFixedWidth(150)
+        self.ticker.setFixedWidth(130)
         self.ticker.returnPressed.connect(self._submit)
         self.button = QPushButton("Load")
+        self.button.setObjectName("main")
         self.button.clicked.connect(self._submit)
 
         layout = QHBoxLayout(self)

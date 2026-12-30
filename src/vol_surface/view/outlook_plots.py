@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 
 from vol_surface.interface_adapters.build_surface.state import OutlookState, SmileState
 from vol_surface.view.hover_plot import HoverPlot
-from vol_surface.view.style import ACCENT, BORDER, CARD, MUTED, SMILE
+from vol_surface.view.style import ACCENT, BACKGROUND, CHOSEN, FAINT, MUTED
 
 _MIN_SPAN = 5.0  # percentage points, so that a small change does not look like a big one
 
@@ -19,7 +19,7 @@ class OutlookPlot(HoverPlot):
     def __init__(self, left: str) -> None:
         super().__init__("Years to expiry", left)
         self._expiries: list[tuple[SmileState, OutlookState]] = []
-        self._crosshair = pg.InfiniteLine(angle=90, pen=pg.mkPen(BORDER, width=1))
+        self._crosshair = pg.InfiniteLine(angle=90, pen=pg.mkPen(FAINT, width=1))
         self.getPlotItem().addItem(self._crosshair)
         self._stop_reading()
 
@@ -68,10 +68,10 @@ class TermPlot(OutlookPlot):
             symbol="o",
             symbolSize=8,
             symbolBrush=ACCENT,
-            symbolPen=pg.mkPen(CARD, width=1),
+            symbolPen=pg.mkPen(BACKGROUND, width=1),
             antialias=True,
         )
-        self.chosen = pg.ScatterPlotItem(size=13, brush=SMILE, pen=pg.mkPen(CARD, width=2))
+        self.chosen = pg.ScatterPlotItem(size=13, brush=CHOSEN, pen=pg.mkPen(BACKGROUND, width=2))
         for item in (self.curve, self.chosen):
             self.getPlotItem().addItem(item)
 
@@ -112,11 +112,11 @@ class RangePlot(OutlookPlot):
             labelOpts={"position": 0.95, "color": MUTED},
         )
         self.chosen = pg.PlotDataItem(
-            pen=pg.mkPen(SMILE, width=3),
+            pen=pg.mkPen(CHOSEN, width=3),
             symbol="o",
             symbolSize=10,
-            symbolBrush=SMILE,
-            symbolPen=pg.mkPen(CARD, width=2),
+            symbolBrush=CHOSEN,
+            symbolPen=pg.mkPen(BACKGROUND, width=2),
         )
         for item in (
             pg.FillBetweenItem(self.low, self.high, brush=shade),

@@ -1,17 +1,16 @@
-"""A titled panel that groups related things on a screen."""
+"""A title with the things that belong to it below."""
 
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 
-class Card(QFrame):
+class Card(QWidget):
     """Add contents to `body`, below the title."""
 
     def __init__(self, title: str) -> None:
         super().__init__()
-        self.setObjectName("card")  # the stylesheet finds it by this name
         heading = QLabel(title)
         heading.setObjectName("cardTitle")
         self.body = QVBoxLayout(self)
-        self.body.setContentsMargins(20, 16, 20, 20)
+        self.body.setContentsMargins(0, 0, 0, 0)
         self.body.setSpacing(12)
         self.body.addWidget(heading)

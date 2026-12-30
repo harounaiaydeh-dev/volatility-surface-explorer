@@ -1,16 +1,15 @@
-"""A card that shows one Greek."""
+"""One Greek: its name, value and meaning."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.price_option.state import GreekState
 from vol_surface.view.style import MUTED_STYLE, NO_VALUE
 
 
-class GreekTile(QFrame):
+class GreekTile(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.setObjectName("card")
         self.setMinimumWidth(150)  # fits most values, so the layout does not follow the digits
         self.name = QLabel()
         self.value = QLabel()
@@ -19,7 +18,7 @@ class GreekTile(QFrame):
         self.meaning = QLabel()
         self.meaning.setStyleSheet(f"{MUTED_STYLE} font-size: 14px;")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
         for label in (self.name, self.value, self.meaning):
             layout.addWidget(label)

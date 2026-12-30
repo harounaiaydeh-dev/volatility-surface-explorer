@@ -22,7 +22,7 @@ from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.smile_plot import SmilePlot
-from vol_surface.view.style import COMPARED, MUTED_STYLE, SMILE
+from vol_surface.view.style import CHOSEN, COMPARED, MUTED_STYLE
 from vol_surface.view.surface_plot import SurfacePlot
 from vol_surface.view.ticker_bar import TickerBar
 
@@ -86,10 +86,11 @@ class SurfaceView(ExplainableScreen):
         expiry_card.body.addWidget(self.caption)
         self.charts.addWidget(surface_card)
         self.charts.addWidget(expiry_card)
-        self.charts.setHandleWidth(12)
+        self.charts.setHandleWidth(48)
         self.charts.setSizes([640, 440])
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(20)
         layout.addWidget(self.header)
         layout.addWidget(self.charts, 1)
         layout.addStretch(0)
@@ -152,7 +153,7 @@ class SurfaceView(ExplainableScreen):
         self.range.choose(smile)
         self.hint.setText(
             "Drag to rotate, scroll to zoom, double-click to reset. "
-            f'<span style="color: {SMILE}">Orange line</span>: the chosen expiry.'
+            f'<span style="color: {CHOSEN}">White line</span>: the chosen expiry.'
             + (f' <span style="color: {COMPARED}">Blue line</span>: the other.' if compared else "")
         )
         if shown == "term":
@@ -161,7 +162,7 @@ class SurfaceView(ExplainableScreen):
             self.caption.setText(smile.range_text)
         elif compared is not None:
             self.caption.setText(
-                f'<span style="color: {SMILE}">\N{BLACK CIRCLE}</span> {smile.label} &nbsp; '
+                f'<span style="color: {CHOSEN}">\N{BLACK CIRCLE}</span> {smile.label} &nbsp; '
                 f'<span style="color: {COMPARED}">\N{BLACK SQUARE}</span> {compared.label}'
             )
         else:

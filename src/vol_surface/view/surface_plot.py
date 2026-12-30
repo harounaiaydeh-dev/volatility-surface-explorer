@@ -12,7 +12,7 @@ from PySide6.QtGui import QFont, QMouseEvent, QResizeEvent, QWheelEvent
 
 from vol_surface.interface_adapters.build_surface.state import SmileState, SurfaceState
 from vol_surface.view.readout import Readout
-from vol_surface.view.style import BORDER, CARD, COMPARED, MUTED, SMILE, SURFACE_RAMP, TEXT
+from vol_surface.view.style import BACKGROUND, CHOSEN, COMPARED, FAINT, MUTED, SURFACE_RAMP, TEXT
 
 Array = NDArray[np.float64]
 
@@ -107,7 +107,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
                 antialias=True,
                 glOptions="translucent",
             )
-            for color in (SMILE, COMPARED)
+            for color in (CHOSEN, COMPARED)
         )
         self.readout = Readout(self)
         self._marker = gl.GLScatterPlotItem(
@@ -119,7 +119,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         self.setMouseTracking(True)
         self._font = QFont(self.font())
         self._font.setPointSize(9)
-        self.setBackgroundColor(CARD)
+        self.setBackgroundColor(BACKGROUND)
         self.opts["fov"] = _FIELD_OF_VIEW
         self.reset_view()
 
@@ -247,7 +247,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         for line in (*points[::_LINE_EVERY], *points.swapaxes(0, 1)[::_LINE_EVERY]):
             known = line[np.isfinite(line[:, 2])]
             if len(known) > 1:
-                self._add_line(known + _LINE_LIFT, CARD, 0.5)
+                self._add_line(known + _LINE_LIFT, BACKGROUND, 0.5)
         self.addItem(self.compared_line)
         self.addItem(self.smile_line)
         self.addItem(self._marker)
@@ -288,7 +288,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
     def _add_grid_line(self, box: _Box, corners: list[tuple[float, float, float]]) -> None:
         line = box.place(np.array(corners))
         self._extent = np.vstack([self._extent, line])
-        self._add_line(line, BORDER)
+        self._add_line(line, FAINT)
 
     def _add_line(self, points: Array, color: str, opacity: float = 1.0) -> None:
         red, green, blue, _ = pg.mkColor(color).getRgbF()
