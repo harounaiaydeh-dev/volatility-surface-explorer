@@ -9,10 +9,20 @@ import pyqtgraph.opengl as gl
 from numpy.typing import NDArray
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QFont, QMouseEvent, QResizeEvent, QWheelEvent
+from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from vol_surface.interface_adapters.build_surface.state import SmileState, SurfaceState
 from vol_surface.view.readout import Readout
-from vol_surface.view.style import BACKGROUND, CHOSEN, COMPARED, LINE, MUTED, SURFACE_RAMP, TEXT
+from vol_surface.view.style import (
+    BACKGROUND,
+    CHOSEN,
+    COMPARED,
+    LINE,
+    MUTED,
+    MUTED_STYLE,
+    SURFACE_RAMP,
+    TEXT,
+)
 
 Array = NDArray[np.float64]
 
@@ -22,6 +32,8 @@ _HOVER_REACH = 24  # pixels between the mouse and the nearest point it can read
 _HIDDEN_BEHIND = 1.5  # units of depth, on a plot 12 units wide
 _LINE_EVERY = 5  # grid steps between the lines drawn on the surface
 _LINE_LIFT = np.array([0, 0, 0.03])  # keeps those lines from sinking into it
+_NAME_GAP = np.array([0.4, 0, -0.1])  # beside the end of a line, away from the surface
+_BELOW = np.array([0, 0, -0.5])
 
 
 def nice_ticks(low: float, high: float, target: int = 5) -> list[float]:
@@ -50,7 +62,7 @@ class _Box:
 
     low: Array
     high: Array
-    size = np.array([12.0, 12.0, 8.5])
+    size = np.array([12.0, 12.0, 7.0])
 
     def place(self, points: Array) -> Array:
         return np.asarray((points - self.low) / (self.high - self.low) * self.size - self.size / 2)
@@ -94,7 +106,13 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
 
     def __init__(self) -> None:
         super().__init__()
+        self._font = QFont(self.font())
+        self._font.setPixelSize(13)
+        self._bold = QFont(self._font)
+        self._bold.setPixelSize(14)
+        self._bold.setWeight(QFont.Weight.Bold)
         self._extent = np.zeros((0, 3))  # the points that the first view has to show
+        self._sharpness = 1.0
         self._moved = False  # by the user, who then keeps control of the camera
         self._points = np.zeros((0, 3))  # of the surface, NaN where it has a hole
         self._surface: SurfaceState | None = None
@@ -103,24 +121,42 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             gl.GLLinePlotItem(
                 pos=np.zeros((2, 3)),
                 color=pg.mkColor(color).getRgbF(),
-                width=3,
                 antialias=True,
                 glOptions="translucent",
             )
             for color in (CHOSEN, COMPARED)
         )
+        # The chosen expiry is named at its lowest strike and the other one at its highest,
+        # so that the two names stay apart.
+        self.smile_name, self.compared_name = (
+            gl.GLTextItem(
+                color=pg.mkColor(color),
+                font=self._bold,
+                alignment=side | Qt.AlignmentFlag.AlignVCenter,
+                glOptions="additive",
+            )
+            for color, side in (
+                (CHOSEN, Qt.AlignmentFlag.AlignRight),
+                (COMPARED, Qt.AlignmentFlag.AlignLeft),
+            )
+        )
         self.readout = Readout(self)
         self._marker = gl.GLScatterPlotItem(
             pos=np.zeros((1, 3)),
             color=pg.mkColor(TEXT).getRgbF(),
-            size=10,
             glOptions="additive",  # drawn over the surface instead of half inside it
         )
         self.setMouseTracking(True)
-        self._font = QFont(self.font())
-        self._font.setPixelSize(13)
         self.setBackgroundColor(BACKGROUND)
         self.opts["fov"] = _FIELD_OF_VIEW
+        # In the corner that the floor leaves empty.
+        hint = QLabel("Drag to rotate<br>Scroll to zoom<br>Double-click to reset")
+        hint.setStyleSheet(f"{MUTED_STYLE} font-size: 13px;")
+        hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        corner = QVBoxLayout(self)
+        corner.setContentsMargins(0, 0, 0, 0)
+        corner.addWidget(hint, 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft)
+        self.setMinimumSize(320, 300)
         self.reset_view()
 
     def reset_view(self) -> None:
@@ -202,8 +238,8 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
 
     def clear_surface(self) -> None:
         self.clear()
-        self.smile_line.setVisible(False)
-        self.compared_line.setVisible(False)
+        for item in (self.smile_line, self.compared_line, self.smile_name, self.compared_name):
+            item.setVisible(False)
         self._stop_reading()
         self._extent = np.zeros((0, 3))
         self._points = np.zeros((0, 3))
@@ -212,6 +248,11 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
 
     def show_surface(self, surface: SurfaceState) -> None:
         self.clear_surface()
+        # OpenGL counts the pixels of the screen, and a sharp one has several to each of Qt's.
+        self._sharpness = self.devicePixelRatioF()
+        for wide in (self.smile_line, self.compared_line):
+            wide.setData(width=3 * self._sharpness)
+        self._marker.setData(size=10 * self._sharpness)
         x = np.array(surface.log_moneyness)
         y = np.array(surface.years)
         z = np.array(surface.volatilities, dtype=np.float64)  # None becomes NaN
@@ -249,23 +290,35 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             known = line[np.isfinite(line[:, 2])]
             if len(known) > 1:
                 self._add_line(known + _LINE_LIFT, BACKGROUND, 0.5)
-        self.addItem(self.compared_line)
-        self.addItem(self.smile_line)
-        self.addItem(self._marker)
+        for item in (
+            self.compared_line,
+            self.smile_line,
+            self.compared_name,
+            self.smile_name,
+            self._marker,
+        ):
+            self.addItem(item)
 
     def show_smile(self, smile: SmileState, compared: SmileState | None = None) -> None:
         """Mark where the smile runs across the surface, and another to compare it with."""
-        self._place(self.smile_line, smile)
-        self._place(self.compared_line, compared)
+        self._place(self.smile_line, self.smile_name, 0, smile)
+        self._place(self.compared_line, self.compared_name, -1, compared)
 
-    def _place(self, line: gl.GLLinePlotItem, smile: SmileState | None) -> None:
-        line.setVisible(smile is not None and self._box is not None)
+    def _place(
+        self, line: gl.GLLinePlotItem, name: gl.GLTextItem, end: int, smile: SmileState | None
+    ) -> None:
+        for item in (line, name):
+            item.setVisible(smile is not None and self._box is not None)
         if smile is None or self._box is None:
             return
         points = np.column_stack(
             [smile.log_moneyness, np.full(len(smile.strikes), smile.years), smile.volatilities]
         )
-        line.setData(pos=self._box.place(points) + 2 * _LINE_LIFT)
+        placed = self._box.place(points) + 2 * _LINE_LIFT
+        line.setData(pos=placed)
+        name.setData(
+            pos=placed[end] + (-_NAME_GAP if end == 0 else _NAME_GAP + _BELOW), text=smile.label
+        )
 
     def _add_axes(self, box: _Box) -> None:
         """A line along each side of the floor, and dots with labels for the values.
@@ -284,10 +337,10 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         for z in nice_ticks(z0, z1):
             self._add_mark(box, (x0, y0, z), (-0.7, -0.4, 0), f"{z:g}%")
 
-        middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
-        self._add_text(box, (middle_x, y0, z0), (0, -2.0, -0.9), "Strike, % of forward price")
+        middle_x, middle_y = 0.45 * x0 + 0.55 * x1, (y0 + y1) / 2
+        self._add_text(box, (middle_x, y0, z0), (0, -2.4, -1.0), "Strike, % of forward price")
         self._add_text(box, (x1, middle_y, z0), (2.0, 0, -0.9), "Years to expiry")
-        self._add_text(box, (x0, y0, z1), (0, 0, 0.8), "Volatility")
+        self._add_text(box, (x0, y0, z1), (-0.7, -0.4, 0.8), "Volatility")
 
     def _add_mark(
         self,
@@ -301,7 +354,10 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
         self._extent = np.vstack([self._extent, dot])
         self.addItem(
             gl.GLScatterPlotItem(
-                pos=dot, color=pg.mkColor(MUTED).getRgbF(), size=5, glOptions="translucent"
+                pos=dot,
+                color=pg.mkColor(MUTED).getRgbF(),
+                size=6 * self._sharpness,
+                glOptions="translucent",
             )
         )
         self._add_text(box, place, offset, text)
@@ -312,6 +368,7 @@ class SurfacePlot(gl.GLViewWidget):  # type: ignore[misc]
             gl.GLLinePlotItem(
                 pos=points,
                 color=(red, green, blue, opacity),
+                width=self._sharpness,
                 antialias=True,
                 glOptions="translucent",
             )
