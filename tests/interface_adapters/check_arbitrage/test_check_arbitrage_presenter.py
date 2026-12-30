@@ -5,7 +5,12 @@ import pytest
 
 from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.interface_adapters.check_arbitrage.presenter import CheckArbitragePresenter
-from vol_surface.interface_adapters.check_arbitrage.state import COLUMNS, CheckArbitrageState
+from vol_surface.interface_adapters.check_arbitrage.state import (
+    COLUMNS,
+    CheckArbitrageState,
+    MoveChart,
+    PriceChart,
+)
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.check_arbitrage.output_data import (
     CalendarOutputData,
@@ -82,6 +87,35 @@ def test_describes_each_kind_of_finding() -> None:
         ),
     )
     assert all(len(row) == len(COLUMNS) for row in state.rows)
+
+
+def test_charts_the_price_that_is_too_high() -> None:
+    pair, blend = present(replace(CLEAN, trades=(PAIR, BLEND))).findings
+    assert (pair.title, pair.summary) == ("Priced too high", "2030-01-18, 1.98 per share")
+    assert "at most 51.00, but its bid is 52.98" in pair.explanation
+    assert pair.chart == PriceChart(
+        strikes=(1090, 1100, 1112.5),
+        bids=(60, 50, 52.984),
+        asks=(61, 51, 54),
+        buys=((1100, 51),),
+        sell=(1112.5, 52.984),
+        limit=pytest.approx(51),
+    )
+    assert isinstance(blend.chart, PriceChart)
+    assert blend.chart.buys == ((100, 4), (110, 10))
+    assert blend.chart.limit == 7  # halfway between them
+
+
+def test_charts_the_expected_move_that_falls() -> None:
+    (finding,) = present(replace(CLEAN, calendar=(DIP,))).findings
+    assert finding.summary == "0.25 to 0.50 years, 10% above the forward price"
+    assert "20.0% within 0.25 years, but only 14.1% within 0.50 years" in finding.explanation
+    assert finding.chart == MoveChart(
+        years=(0.25, 0.5, 1.0),
+        moves=pytest.approx((20, 14.142, 30), abs=0.001),
+        near=pytest.approx((0.25, 20)),
+        far=pytest.approx((0.5, 14.142), abs=0.001),
+    )
 
 
 @pytest.mark.parametrize(
