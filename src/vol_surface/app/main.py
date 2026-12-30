@@ -66,6 +66,8 @@ from vol_surface.view.surface_view import SurfaceView
 INTEREST_RATE = 0.04  # annual; change this if market rates move a lot
 CACHE_MAX_AGE = timedelta(minutes=15)
 
+EXAMPLE_TICKERS = ("AAPL", "SPY", "NVDA", "TSLA")  # with many options, traded all day
+
 PRICING_TREE_STEPS = 500
 
 # Finding one volatility takes about 20 prices. With this many steps it is right to within
@@ -197,12 +199,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     apply_theme(app)
     gateway: OptionsChainGateway
     if args.demo:
-        gateway, ticker = DemoGateway(now), SharedTicker(DEMO_TICKER)
+        gateway, ticker = DemoGateway(now), SharedTicker(DEMO_TICKER, [DEMO_TICKER])
     else:
         cache_folder = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.CacheLocation
         )
-        gateway, ticker = build_live_gateway(Path(cache_folder) / "chains.sqlite"), SharedTicker()
+        gateway = build_live_gateway(Path(cache_folder) / "chains.sqlite")
+        ticker = SharedTicker(examples=EXAMPLE_TICKERS)
 
     window = MainWindow(build_explain_panel(OllamaModel(args.ai_model)))
     window.add_screen(build_pricing_view(), "Price")

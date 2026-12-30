@@ -12,12 +12,10 @@ from vol_surface.view.style import ERROR_STYLE, MUTED, MUTED_STYLE, show_text
 
 
 class ResultHeader(QWidget):
-    """Hides whatever it has no text for. Shows `hint` until there is a first result."""
+    """Hides whatever it has no text for."""
 
-    def __init__(self, hint: str) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self.hint = QLabel(hint)
-        self.hint.setStyleSheet(MUTED_STYLE)
         self.loading = LoadingBar()
         self.progress = QLabel("Loading. Tickers with many expiries can take a while.")
         self.progress.setStyleSheet(MUTED_STYLE)
@@ -41,7 +39,7 @@ class ResultHeader(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
         layout.addWidget(self.loading)
-        labels = (self.progress, self.hint, self.error, self.notice, self.line, self.detail)
+        labels = (self.progress, self.error, self.notice, self.line, self.detail)
         for label in labels:
             label.setWordWrap(True)
             layout.addWidget(label)
@@ -52,14 +50,12 @@ class ResultHeader(QWidget):
         self.detail.setText(detail)
         self._facts = facts
         self._show_detail(bool(error))  # it can be the reason for the error
-        self.hint.setVisible(not (error or facts))
 
     @property
     def facts(self) -> dict[str, str]:
         return {fact.name: fact.value for fact in self._facts}
 
     def start_loading(self) -> None:
-        self.hint.hide()
         self.progress.show()
         self.loading.start()
 

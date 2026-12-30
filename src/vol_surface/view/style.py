@@ -42,6 +42,8 @@ QMainWindow, QStackedWidget {{ background: {BACKGROUND}; }}
 QLabel {{ background: transparent; }}
 QLabel#appTitle, QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 18px; font-weight: 600; }}
 QLabel#finding {{ font-size: 28px; font-weight: 600; }}
+QLabel#startTitle {{ font-size: 40px; font-weight: 600; }}
+QLabel#startText {{ font-size: 18px; color: {MUTED}; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
 QLabel#question {{ background: {RAISED}; border-radius: 12px; padding: 8px 14px; }}
 

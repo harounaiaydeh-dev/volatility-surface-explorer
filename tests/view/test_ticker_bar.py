@@ -82,6 +82,16 @@ def test_other_bars_follow_a_new_ticker_once(app: None) -> None:
     assert bars.second_loads == ["demo", "abc"]
 
 
+def test_an_example_loads_like_a_typed_ticker(app: None) -> None:
+    bars = Bars()
+    bars.switch_to(bars.first)
+    bars.first.load("abc")
+    bars.wait(bars.first)
+    assert bars.first.ticker.text() == "abc"
+    bars.switch_to(bars.second)
+    assert bars.second_loads == ["abc"]
+
+
 def test_a_busy_bar_catches_up_when_it_finishes(app: None) -> None:
     bars = Bars()
     bars.first.show()

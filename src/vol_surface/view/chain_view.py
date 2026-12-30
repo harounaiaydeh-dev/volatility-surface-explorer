@@ -30,6 +30,8 @@ from vol_surface.view.explainable_screen import ExplainableScreen
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
+from vol_surface.view.sketches import draw_bars
+from vol_surface.view.start_page import StartPage
 from vol_surface.view.style import CALLS, MUTED_STYLE, PUTS
 from vol_surface.view.text_table import TextTable
 from vol_surface.view.ticker_bar import TickerBar
@@ -70,9 +72,16 @@ class ChainView(ExplainableScreen):
         self.bar = TickerBar(controller.load, ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
-        self.header = ResultHeader("Enter a ticker to see its options.")
+        self.header = ResultHeader()
         self.bar.started.connect(self.header.start_loading)
         self.bar.finished.connect(self.header.stop_loading)
+        self.start = StartPage(
+            "See where the trading is",
+            "Every call and put on a stock, by strike and expiry date. "
+            "The longest bars show the prices that most traders care about.",
+            draw_bars,
+            self.bar,
+        )
 
         self._state = view_model.state
         self.title = QLabel()
@@ -105,6 +114,7 @@ class ChainView(ExplainableScreen):
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
         layout.addWidget(self.header)
+        layout.addWidget(self.start, 1)
         layout.addWidget(self.results, 1)
         layout.addStretch(0)  # keeps the rest at the top while the results are hidden
 
@@ -145,6 +155,7 @@ class ChainView(ExplainableScreen):
 
     def _show(self, state: LoadChainState) -> None:
         self._state = state
+        self.start.setVisible(not state.facts)
         self.header.show_result(state.error, state.notice, state.facts, state.detail)
         self.results.setVisible(bool(state.expiries))
         self.dates.show_dates(

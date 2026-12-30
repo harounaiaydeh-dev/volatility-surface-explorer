@@ -23,7 +23,9 @@ from vol_surface.view.range_plot import RangePlot
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
+from vol_surface.view.sketches import draw_surface
 from vol_surface.view.smile_plot import SmilePlot
+from vol_surface.view.start_page import StartPage
 from vol_surface.view.style import CHOSEN, COMPARED, MUTED_STYLE
 from vol_surface.view.surface_plot import SurfacePlot
 from vol_surface.view.term_plot import TermPlot
@@ -48,9 +50,16 @@ class SurfaceView(ExplainableScreen):
         self.bar = TickerBar(controller.build, ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
-        self.header = ResultHeader("Enter a ticker to see its volatility surface.")
+        self.header = ResultHeader()
         self.bar.started.connect(self.header.start_loading)
         self.bar.finished.connect(self.header.stop_loading)
+        self.start = StartPage(
+            "See how far a stock is expected to move",
+            "Every option price hides a guess at how much the stock will swing. "
+            "This turns them all into one surface that you can rotate and explore.",
+            draw_surface,
+            self.bar,
+        )
 
         self.surface = SurfacePlot()
         self.dates = DateLine()
@@ -78,6 +87,7 @@ class SurfaceView(ExplainableScreen):
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
         layout.addWidget(self.header)
+        layout.addWidget(self.start, 1)
         layout.addWidget(self.charts, 1)
         layout.addStretch(0)
 
@@ -126,6 +136,7 @@ class SurfaceView(ExplainableScreen):
 
     def _show(self, state: BuildSurfaceState) -> None:
         self._state = state
+        self.start.setVisible(not state.facts)
         self.header.show_result(state.error, state.notice, state.facts, state.detail)
 
         self.charts.setVisible(state.surface is not None)

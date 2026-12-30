@@ -24,6 +24,8 @@ from vol_surface.view.finding_list import FindingList
 from vol_surface.view.finding_plot import FindingPlot
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.shared_ticker import SharedTicker
+from vol_surface.view.sketches import draw_misfit
+from vol_surface.view.start_page import StartPage
 from vol_surface.view.style import MUTED_STYLE, show_text
 from vol_surface.view.text_table import TextTable
 from vol_surface.view.ticker_bar import TickerBar
@@ -46,9 +48,16 @@ class ArbitrageView(ExplainableScreen):
         self.bar = TickerBar(controller.check, ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
-        self.header = ResultHeader("Enter a ticker to check its prices for arbitrage.")
+        self.header = ResultHeader()
         self.bar.started.connect(self.header.start_loading)
         self.bar.finished.connect(self.header.stop_loading)
+        self.start = StartPage(
+            "Find prices that contradict each other",
+            "When two option prices cannot both be right, this "
+            "shows which one is out of line, and by how much.",
+            draw_misfit,
+            self.bar,
+        )
         self._state = view_model.state
         self.title = QLabel()
         self.title.setObjectName("finding")
@@ -90,6 +99,7 @@ class ArbitrageView(ExplainableScreen):
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
         layout.addWidget(self.header)
+        layout.addWidget(self.start, 1)
         layout.addWidget(self.results, 1)
         layout.addStretch(0)  # keeps the rest at the top while the results are hidden
 
@@ -133,6 +143,7 @@ class ArbitrageView(ExplainableScreen):
 
     def _show(self, state: CheckArbitrageState) -> None:
         self._state = state
+        self.start.setVisible(not state.facts)
         self.header.show_result(state.error, state.notice, state.facts, "")
         self.title.setText(state.title)
         show_text(self.caption, state.detail)

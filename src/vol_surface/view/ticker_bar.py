@@ -1,6 +1,6 @@
 """A ticker box and button that run a task in the background."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QShowEvent
@@ -45,9 +45,20 @@ class TickerBar(QWidget):
         layout.addWidget(self.button)
         layout.addStretch()
 
+    @property
+    def examples(self) -> Sequence[str]:
+        return self._shared.examples
+
+    def load(self, ticker: str) -> None:
+        """Load it as if it had been typed."""
+        self.ticker.setText(ticker)
+        self._submit()
+
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         self._catch_up()
+        if not self._shared.requests:  # nothing to look at yet, so typing comes first
+            self.ticker.setFocus()
 
     def _catch_up(self) -> None:
         """Load the shared ticker if another screen has asked for it since our last run."""
