@@ -1,12 +1,14 @@
 """What the screens that load a ticker say above their results, and while they load."""
 
 from collections.abc import Sequence
+from html import escape
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.view.loading_bar import LoadingBar
-from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, show_text
+from vol_surface.view.style import ERROR_STYLE, MUTED, MUTED_STYLE, show_text
 
 
 class ResultHeader(QWidget):
@@ -27,21 +29,17 @@ class ResultHeader(QWidget):
         self.detail = QLabel()
         self.detail.setStyleSheet(MUTED_STYLE)
         self.facts: dict[str, str] = {}
-        self._strip = QFrame()
-        self._strip.setObjectName("card")
-        self._strip_layout = QHBoxLayout(self._strip)
-        self._strip_layout.setContentsMargins(20, 12, 20, 12)
+        self._line = QLabel()
+        self._line.setTextFormat(Qt.TextFormat.RichText)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(8)
         layout.addWidget(self.loading)
-        for label in (self.progress, self.hint, self.error, self.notice):
+        labels = (self.progress, self.hint, self.error, self.notice, self._line, self.detail)
+        for label in labels:
             label.setWordWrap(True)
             layout.addWidget(label)
-        layout.addWidget(self._strip)
-        self.detail.setWordWrap(True)
-        layout.addWidget(self.detail)
 
     def show_result(self, error: str, notice: str, facts: Sequence[Fact], detail: str) -> None:
         show_text(self.error, error)
@@ -60,25 +58,10 @@ class ResultHeader(QWidget):
         self.loading.stop()
 
     def _show_facts(self, facts: Sequence[Fact]) -> None:
-        while item := self._strip_layout.takeAt(0):
-            if widget := item.widget():
-                widget.hide()
-                widget.deleteLater()
-        for fact in facts:
-            self._strip_layout.addWidget(_fact_widget(fact), 1)
-        self._strip.setVisible(bool(facts))
         self.facts = {fact.name: fact.value for fact in facts}
-
-
-def _fact_widget(fact: Fact) -> QWidget:
-    name = QLabel(fact.name)
-    name.setStyleSheet(f"{MUTED_STYLE} font-size: 14px;")
-    value = QLabel(fact.value)
-    value.setStyleSheet("font-size: 18px; font-weight: 600;")
-    widget = QWidget()
-    layout = QVBoxLayout(widget)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(2)
-    layout.addWidget(name)
-    layout.addWidget(value)
-    return widget
+        texts = (
+            f'<span style="color: {MUTED}">{escape(fact.name)}</span> <b>{escape(fact.value)}</b>'
+            for fact in facts
+        )
+        gap = "&nbsp;" * 6 + " "
+        show_text(self._line, gap.join(texts))
