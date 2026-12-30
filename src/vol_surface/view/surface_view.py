@@ -1,12 +1,13 @@
 """The volatility surface screen: the 3D surface beside one expiry's 2D smile."""
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QComboBox, QLabel, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QSplitter, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
 from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
+from vol_surface.view.expiry_picker import ExpiryPicker
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.smile_plot import SmilePlot
@@ -34,7 +35,7 @@ class SurfaceView(QWidget):
         self.bar.started.connect(self.header.hide_hint)
 
         self.surface = SurfacePlot()
-        self.expiry = QComboBox()
+        self.expiry = ExpiryPicker()
         self.expiry.currentIndexChanged.connect(self._show_smile)
         self.smile = SmilePlot()
 
@@ -80,21 +81,9 @@ class SurfaceView(QWidget):
             self.surface.clear_surface()
         else:
             self.surface.show_surface(state.surface)
-        self._list_expiries([smile.label for smile in state.smiles])
-
-    def _list_expiries(self, labels: list[str]) -> None:
-        """Keep the chosen expiry if it is still there. Otherwise choose the one with most data."""
-        chosen = self.expiry.currentText()
-        self.expiry.blockSignals(True)  # show one smile at the end, not one per change
-        self.expiry.clear()
-        self.expiry.addItems(labels)
-        if chosen in labels:
-            self.expiry.setCurrentText(chosen)
-        elif labels:
-            sizes = [len(smile.strikes) for smile in self._state.smiles]
-            self.expiry.setCurrentIndex(sizes.index(max(sizes)))
-        self.expiry.blockSignals(False)
-        self._show_smile(self.expiry.currentIndex())
+        self.expiry.show_expiries(
+            [smile.label for smile in state.smiles], [len(smile.strikes) for smile in state.smiles]
+        )
 
     def _show_smile(self, index: int) -> None:
         if index < 0:  # the list of expiries was emptied
