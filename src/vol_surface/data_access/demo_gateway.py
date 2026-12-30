@@ -66,15 +66,29 @@ class DemoGateway(OptionsChainGateway):
                     price = self._price(contract)
                     if (days, strike, option_type) == _OVERPRICED:
                         price += _OVERPRICED_BY
-                    # Trading thins out away from the current price.
-                    volume = int(2000 * math.exp(-(((strike - _SPOT) / 20) ** 2)))
+                    volume, open_interest = _activity(contract)
                     bid, ask = _bid_and_ask(price, contract, len(quotes))
-                    quotes.append(OptionQuote(contract, expiry, bid, ask, volume, volume * 3))
+                    quotes.append(OptionQuote(contract, expiry, bid, ask, volume, open_interest))
         return LoadedChain(OptionsChain(ticker, _SPOT, _DIVIDEND_YIELD, now, tuple(quotes)))
 
     def _price(self, contract: OptionContract) -> float:
         volatility = demo_volatility(contract.strike, contract.time_to_expiry)
         return self._model.price(contract, _MARKET, volatility).value
+
+
+def _activity(contract: OptionContract) -> tuple[int, int]:
+    """Contracts traded today, and contracts still open.
+
+    Trading thins out away from the current price and for late expiries. Most of it is in
+    out-of-the-money options, and strikes that are round numbers collect more open contracts.
+    """
+    is_call = contract.option_type is OptionType.CALL
+    busiest = _SPOT + 5 if is_call else _SPOT - 5
+    years = contract.time_to_expiry
+    volume = 2000 * math.exp(-(((contract.strike - busiest) / 20) ** 2)) / (1 + years)
+    if not is_call:
+        volume *= 0.8
+    return int(volume), int(volume * (2 + 6 * years) * (1.6 if contract.strike % 10 == 0 else 1))
 
 
 def _bid_and_ask(price: float, contract: OptionContract, index: int) -> tuple[float, float]:

@@ -21,6 +21,7 @@ from vol_surface.view.surface_view import SurfaceView
 def view() -> Iterator[SurfaceView]:
     app = QApplication.instance() or QApplication([])
     view = build_surface_view(DemoGateway(now), SharedTicker())
+    view.resize(1000, 700)  # about the size it has in the app
     view.show()
     app.processEvents()
     yield view
@@ -192,7 +193,7 @@ def test_chosen_smile_lies_on_the_surface(view: SurfaceView) -> None:
     plot, surface = view.surface, view._state.surface
     assert surface is not None
     columns = len(surface.log_moneyness)
-    for index in (2, 4):
+    for index in (3, 5):
         view.expiry.setCurrentIndex(index)
         assert plot.smile_line.visible()
         line = plot.smile_line.pos

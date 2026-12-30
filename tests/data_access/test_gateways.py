@@ -175,6 +175,23 @@ def test_demo_prices_imply_the_demo_volatility() -> None:
     assert sum(close) >= 0.8 * len(close)  # the rest are deliberately bad quotes
 
 
+def test_demo_calls_and_puts_trade_at_different_strikes() -> None:
+    chain = DemoGateway(clock).load("DEMO").chain
+    first = min(quote.expiry for quote in chain.quotes)
+    busiest = {
+        option_type: max(
+            (
+                quote
+                for quote in chain.quotes
+                if quote.expiry == first and quote.contract.option_type is option_type
+            ),
+            key=lambda quote: quote.volume,
+        ).contract.strike
+        for option_type in OptionType
+    }
+    assert busiest[OptionType.PUT] < chain.spot < busiest[OptionType.CALL]
+
+
 # --- Cache
 
 
