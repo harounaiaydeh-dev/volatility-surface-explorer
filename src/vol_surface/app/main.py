@@ -110,8 +110,12 @@ def build_american_tree(steps: int) -> PricingModel:
     return NativeBinomialTree(steps)
 
 
+# The same random numbers for every stock price, or the line through the prices would shake.
+_SEED = 1
+
+
 def build_pricing_view() -> PricingView:
-    black_scholes, monte_carlo = BlackScholes(), MonteCarlo()
+    black_scholes, monte_carlo = BlackScholes(), MonteCarlo(seed=_SEED)
     american_tree = build_american_tree(PRICING_TREE_STEPS)
     models: dict[str, PricingModel] = {
         "Black-Scholes": black_scholes,

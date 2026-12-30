@@ -37,7 +37,7 @@ The screenshots show the built-in demo data.
 ## Use cases
 
 ### UC1: Price an option
-- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. Monte Carlo results include a standard error. Each model calculates its own Greeks. Rates and volatility are entered as percentages.
+- **Main flow:** The user enters spot, strike, time to expiry, interest rate, dividend yield, volatility and call or put, then picks a pricing model. The app shows the price and the Greeks. A chart shows what the option is worth at other stock prices, both today and on the expiry date. Monte Carlo results include a standard error. Each model calculates its own Greeks. Rates and volatility are entered as percentages.
 - **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
 
 ### UC2: Load an options chain
@@ -177,6 +177,8 @@ volatility-surface-explorer/
       ticker_bar.py             Ticker box that runs a task in the background
       text_table.py             Read-only table, shared by screens
       greek_tile.py             One Greek on the pricing screen
+      value_plot.py             What an option is worth at each stock price
+      big_number.py             Price in the largest type that fits
       text_field.py             Labelled text box with an error message
       segmented_control.py      Row of buttons for choosing one option
       card.py                   Title with its contents, shared by screens

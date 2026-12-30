@@ -4,30 +4,39 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.price_option.state import GreekState
-from vol_surface.view.style import MUTED_STYLE, NO_VALUE
+from vol_surface.view.style import ACCENT, MUTED_STYLE, NO_VALUE
 
 
 class GreekTile(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.setMinimumWidth(150)  # fits most values, so the layout does not follow the digits
-        self.name = QLabel()
-        self.value = QLabel()
-        self.value.setStyleSheet("font-size: 22px; font-weight: 600;")
-        self.value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.meaning = QLabel()
-        self.meaning.setStyleSheet(f"{MUTED_STYLE} font-size: 14px;")
+        self.name = ""
+        self.value = NO_VALUE
+        self._line = QLabel()  # a single label, so that both texts stand on the same line
+        self._line.setTextFormat(Qt.TextFormat.RichText)
+        self._line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._meaning = QLabel()
+        self._meaning.setStyleSheet(f"{MUTED_STYLE} font-size: 14px;")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-        for label in (self.name, self.value, self.meaning):
-            layout.addWidget(label)
+        layout.setSpacing(2)
+        layout.addStrut(186)  # as wide as most values, so that the row stays put. Grows if needed
+        layout.addWidget(self._line)
+        layout.addWidget(self._meaning)
 
     def show_greek(self, greek: GreekState) -> None:
-        self.name.setText(greek.name)
-        self.value.setText(greek.value)
-        self.meaning.setText(greek.meaning)
+        self.name = greek.name
+        self._meaning.setText(greek.meaning)
+        self._show_value(greek.value)
 
     def clear(self) -> None:
         """Keep the name and meaning, but show that there is no value."""
-        self.value.setText(NO_VALUE)
+        self._show_value(NO_VALUE)
+
+    def _show_value(self, value: str) -> None:
+        self.value = value
+        text = value.replace("-", "\N{MINUS SIGN}")  # as wide as a plus sign
+        self._line.setText(
+            f'<span style="color: {ACCENT}; font-weight: 600">{self.name}</span>&nbsp; '
+            f'<span style="font-size: 24px; font-weight: 700">{text}</span>'
+        )
