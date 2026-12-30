@@ -16,6 +16,10 @@ The app is for learning and analysis. It does not place trades or give investmen
 
 ![An option's price and Greeks beside the form](docs/images/pricing.png)
 
+### Options chain
+
+![Calls going up and puts going down from each strike](docs/images/chain.png)
+
 ### Arbitrage checks
 
 ![Three problems caused by one overpriced call](docs/images/arbitrage.png)
@@ -29,7 +33,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
 
 ### UC2: Load an options chain
-- **Main flow:** The user enters a ticker. The app fetches the chain, filters out bad quotes, and lists what remains along with how many quotes were removed and why.
+- **Main flow:** The user enters a ticker. The app fetches the chain, filters out bad quotes, and shows what remains along with how many quotes were removed and why. A chart compares the volume or open interest of calls and puts at each strike, for one expiry at a time. A table lists every quote.
 - **Error cases:** Unknown ticker; a ticker with no listed options; no connection (saved data is used if available, and the user is told how old it is).
 
 ### UC3: Solve for implied volatility
@@ -140,6 +144,9 @@ volatility-surface-explorer/
       arbitrage_view.py
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
+      chain_plot.py             Calls and puts by strike
+      strike_plot.py            What the two charts above share
+      expiry_picker.py          List of expiry dates
       readout.py                Label that follows the mouse over a chart
       result_header.py          Key figures above a ticker's results
       ticker_bar.py             Ticker box that runs a task in the background
