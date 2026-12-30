@@ -91,6 +91,7 @@ def ask(panel: ExplainPanel, question: str) -> None:
 def ask_and_wait(panel: ExplainPanel, question: str) -> None:
     ask(panel, question)
     until(lambda: panel.send.text() == "Ask")
+    QTest.qWait(10)  # Qt shows a new widget only after the events that added it
 
 
 def test_opens_and_closes(window: MainWindow) -> None:
