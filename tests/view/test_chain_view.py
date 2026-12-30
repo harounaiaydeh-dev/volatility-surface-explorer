@@ -55,6 +55,9 @@ def test_shows_the_chain_and_what_was_removed(open_view: Open) -> None:
     assert view.header.facts["Spot price"] == "100.00"
     assert view.header.facts["Quotes kept"] == f"{view.table.rowCount()} of 294"
     assert "bounds" in view.header.detail.text()
+    assert not view.header.detail.isVisible()  # until the user asks for it
+    view.header.line.linkActivated.emit("#")
+    assert view.header.detail.isVisible()
     assert view.table.rowCount() > 100
     assert not view.header.error.isVisible()
 

@@ -28,15 +28,20 @@ class ResultHeader(QWidget):
         self.notice.setStyleSheet("font-weight: 600;")
         self.detail = QLabel()
         self.detail.setStyleSheet(MUTED_STYLE)
-        self.facts: dict[str, str] = {}
-        self._line = QLabel()
-        self._line.setTextFormat(Qt.TextFormat.RichText)
+        self._facts: Sequence[Fact] = ()
+        self.line = QLabel()
+        self.line.setTextFormat(Qt.TextFormat.RichText)
+        self.line.setTextInteractionFlags(
+            Qt.TextInteractionFlag.LinksAccessibleByMouse
+            | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+        )
+        self.line.linkActivated.connect(lambda _: self._show_detail(not self.detail.isVisible()))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
         layout.addWidget(self.loading)
-        labels = (self.progress, self.hint, self.error, self.notice, self._line, self.detail)
+        labels = (self.progress, self.hint, self.error, self.notice, self.line, self.detail)
         for label in labels:
             label.setWordWrap(True)
             layout.addWidget(label)
@@ -44,9 +49,14 @@ class ResultHeader(QWidget):
     def show_result(self, error: str, notice: str, facts: Sequence[Fact], detail: str) -> None:
         show_text(self.error, error)
         show_text(self.notice, notice)
-        show_text(self.detail, detail)
-        self._show_facts(facts)
+        self.detail.setText(detail)
+        self._facts = facts
+        self._show_detail(bool(error))  # it can be the reason for the error
         self.hint.setVisible(not (error or facts))
+
+    @property
+    def facts(self) -> dict[str, str]:
+        return {fact.name: fact.value for fact in self._facts}
 
     def start_loading(self) -> None:
         self.hint.hide()
@@ -57,11 +67,15 @@ class ResultHeader(QWidget):
         self.progress.hide()
         self.loading.stop()
 
-    def _show_facts(self, facts: Sequence[Fact]) -> None:
-        self.facts = {fact.name: fact.value for fact in facts}
-        texts = (
+    def _show_detail(self, shown: bool) -> None:
+        """Show or hide what was left out, which the end of the line has a link for."""
+        self.detail.setVisible(shown and bool(self.detail.text()))
+        texts = [
             f'<span style="color: {MUTED}">{escape(fact.name)}</span> <b>{escape(fact.value)}</b>'
-            for fact in facts
-        )
+            for fact in self._facts
+        ]
+        if texts and self.detail.text():
+            action = "Hide" if shown else "Show"
+            texts.append(f'<a href="#" style="color: {MUTED}">{action} what was left out</a>')
         gap = "&nbsp;" * 6 + " "
-        show_text(self._line, gap.join(texts))
+        show_text(self.line, gap.join(texts))
