@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Mapping
+from dataclasses import replace
 
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionContract, OptionType
@@ -9,7 +10,43 @@ from vol_surface.domain.pricing.pricing_model import GreeksCalculator, PricingMo
 from vol_surface.use_cases.price_option.input_boundary import PriceOptionInputBoundary
 from vol_surface.use_cases.price_option.input_data import PriceOptionInputData
 from vol_surface.use_cases.price_option.output_boundary import PriceOptionOutputBoundary
-from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOptionOutputData
+from vol_surface.use_cases.price_option.output_data import (
+    InputProblem,
+    PriceOptionOutputData,
+    ValuePoint,
+)
+
+_VALUE_POINTS = 41  # enough for a smooth curve, and few enough to keep up with typing
+_LEAST_REACH, _MOST_REACH = 0.1, 0.9  # as a part of the price
+
+
+def _values(
+    model: PricingModel,
+    contract: OptionContract,
+    market: MarketInputs,
+    volatility: float,
+    price: float,
+) -> tuple[ValuePoint, ...]:
+    """What the option is worth at other stock prices, from the lowest to the highest.
+
+    Reaches two standard deviations to each side, where about 19 in 20 prices end up.
+    """
+    reach = 2 * volatility * math.sqrt(contract.time_to_expiry)
+    reach = min(max(reach, _LEAST_REACH), _MOST_REACH)
+    low = min(market.spot, contract.strike) * (1 - reach)
+    high = max(market.spot, contract.strike) * (1 + reach)
+    step = (high - low) / (_VALUE_POINTS - 1)
+    # With the strike, because the value at expiry has its corner there.
+    spots = {low + step * index for index in range(_VALUE_POINTS)} | {contract.strike}
+    values = {
+        spot: model.price(contract, replace(market, spot=spot), volatility).value for spot in spots
+    }
+    values[market.spot] = price  # a simulation would give a slightly different one
+    if not all(math.isfinite(value) for value in values.values()):
+        return ()
+    return tuple(
+        ValuePoint(spot, value, contract.payoff(spot)) for spot, value in sorted(values.items())
+    )
 
 
 class PriceOptionInteractor(PriceOptionInputBoundary):
@@ -77,8 +114,14 @@ class PriceOptionInteractor(PriceOptionInputBoundary):
             self._presenter.present_calculation_failure()
             return
 
+        try:
+            values = _values(model, contract, market, volatility, estimate.value)
+        except (ArithmeticError, ValueError):  # the price itself is still good
+            values = ()
+
         self._presenter.present_success(
             PriceOptionOutputData(
+                spot=spot,
                 price=estimate.value,
                 standard_error=estimate.standard_error,
                 delta=greeks.delta,
@@ -86,5 +129,6 @@ class PriceOptionInteractor(PriceOptionInputBoundary):
                 vega=greeks.vega,
                 theta=greeks.theta,
                 rho=greeks.rho,
+                values=values,
             )
         )

@@ -44,9 +44,30 @@ class StubModel(PricingModel, GreeksCalculator):
         return Greeks(0.1, 0.2, 0.3, 0.4, 0.5)
 
 
+class NearModel(StubModel):
+    """Only has a price for a stock at 100."""
+
+    def __init__(self, raises: bool) -> None:
+        super().__init__(7.0)
+        self.raises = raises
+
+    def price(
+        self, contract: OptionContract, market: MarketInputs, volatility: float
+    ) -> PriceEstimate:
+        if market.spot != 100 and self.raises:
+            raise ValueError("too far away")
+        return PriceEstimate(self.value if market.spot == 100 else math.inf)
+
+
 def run(input_data: PriceOptionInputData) -> object:
     presenter = FakePresenter()
-    models = {"exact": BlackScholes(), "stub": StubModel(7.0), "broken": StubModel(math.nan)}
+    models = {
+        "exact": BlackScholes(),
+        "stub": StubModel(7.0),
+        "broken": StubModel(math.nan),
+        "raises": NearModel(raises=True),
+        "gives nothing": NearModel(raises=False),
+    }
     PriceOptionInteractor(
         presenter,
         models=models,
@@ -115,3 +136,38 @@ def test_accepts_negative_rates() -> None:
 )
 def test_reports_inputs_too_extreme_to_price(changes: dict[str, float | str]) -> None:
     assert run(replace(VALID, **changes)) == "failure"
+
+
+@pytest.mark.parametrize("option_type", ["call", "put"])
+def test_values_the_option_at_other_stock_prices(option_type: str) -> None:
+    result = run(replace(VALID, spot=103, option_type=option_type))
+    assert isinstance(result, PriceOptionOutputData)
+    spots = [point.spot for point in result.values]
+    assert spots == sorted(spots)
+    assert spots[0] == pytest.approx(60)  # two standard deviations below the lower price
+    assert spots[-1] == pytest.approx(103 * 1.4)
+    here = next(point for point in result.values if point.spot == 103)
+    assert here.today == result.price
+    sign = 1 if option_type == "call" else -1
+    for point in result.values:
+        assert point.at_expiry == pytest.approx(max(sign * (point.spot - 100), 0))
+        expected = run(replace(VALID, spot=point.spot, option_type=option_type))
+        assert isinstance(expected, PriceOptionOutputData)
+        assert point.today == expected.price
+    assert any(point.spot == 100 and point.at_expiry == 0 for point in result.values)
+
+
+@pytest.mark.parametrize(("volatility", "low", "high"), [(0.001, 90, 110), (5, 10, 190)])
+def test_the_range_of_stock_prices_has_limits(volatility: float, low: float, high: float) -> None:
+    result = run(replace(VALID, volatility=volatility))
+    assert isinstance(result, PriceOptionOutputData)
+    assert result.values[0].spot == pytest.approx(low)
+    assert result.values[-1].spot == pytest.approx(high)
+
+
+@pytest.mark.parametrize("model", ["raises", "gives nothing"])
+def test_a_price_does_not_depend_on_the_other_values(model: str) -> None:
+    result = run(replace(VALID, model=model))
+    assert isinstance(result, PriceOptionOutputData)
+    assert result.price == 7
+    assert result.values == ()

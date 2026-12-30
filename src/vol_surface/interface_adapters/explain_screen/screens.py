@@ -80,12 +80,25 @@ def describe_pricing(
         facts += [f"{greek.name}: {greek.value} {greek.meaning}" for greek in state.greeks]
         delta = next((greek.value for greek in state.greeks if greek.name == "Delta"), None)
         if delta is not None:
-            change = f"gains {delta}" if not delta.startswith("-") else f"loses {delta[1:]}"
+            change = f"loses {delta[1:]}" if delta.startswith("-") else f"gains {delta.lstrip('+')}"
             about.append(f"If the stock rises by 1.00, the {option_type} {change}, roughly.")
         about.append(
-            "The tiles below the price show how it reacts when one thing changes and the rest "
-            "stays the same."
+            "The figures at the bottom show how the price reacts when one thing changes and the "
+            "rest stays the same."
         )
+        if state.values is not None:
+            about.append(
+                f"The chart shows what the {option_type} is worth at other stock prices: the "
+                "white line today, and the orange line on the expiry date."
+            )
+            points = zip(
+                state.values.spots, state.values.today, state.values.at_expiry, strict=True
+            )
+            facts += [
+                f"With the stock at {spot:,.2f}, worth {today:,.2f} today "
+                f"and {later:,.2f} at expiry"
+                for spot, today, later in _spread(list(points), 5)
+            ]
     else:
         about.append("There is no price yet, because some inputs cannot be used.")
         facts.append("No price: some inputs are missing or cannot be used.")

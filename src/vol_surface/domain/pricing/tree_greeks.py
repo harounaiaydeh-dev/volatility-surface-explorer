@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from vol_surface.domain.greeks import Greeks
 from vol_surface.domain.market import MarketInputs
-from vol_surface.domain.option import OptionContract, OptionType
+from vol_surface.domain.option import OptionContract
 from vol_surface.domain.pricing.pricing_model import GreeksCalculator, PricingModel
 from vol_surface.domain.validation import require_positive
 
@@ -52,8 +52,7 @@ class TreeGreeks(GreeksCalculator):
             - price(replace(market, rate=market.rate - _RATE_CHANGE))
         ) / (2 * _RATE_CHANGE)
 
-        sign = 1 if contract.option_type is OptionType.CALL else -1
-        exercise_value = max(sign * (spot - contract.strike), 0.0)
+        exercise_value = contract.payoff(spot)
         if math.isclose(value, exercise_value, rel_tol=1e-9, abs_tol=1e-12 * spot):
             theta = 0.0  # worth what exercising it now pays, today and tomorrow
         else:

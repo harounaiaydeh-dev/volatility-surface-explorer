@@ -1,11 +1,20 @@
 from dataclasses import replace
 
 from vol_surface.interface_adapters.price_option.presenter import PriceOptionPresenter
-from vol_surface.interface_adapters.price_option.state import GreekState, PriceOptionState
+from vol_surface.interface_adapters.price_option.state import (
+    GreekState,
+    PriceOptionState,
+    ValueState,
+)
 from vol_surface.interface_adapters.view_model import ViewModel
-from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOptionOutputData
+from vol_surface.use_cases.price_option.output_data import (
+    InputProblem,
+    PriceOptionOutputData,
+    ValuePoint,
+)
 
 OUTPUT = PriceOptionOutputData(
+    spot=100,
     price=1234.56789,
     standard_error=None,
     delta=0.63683,
@@ -27,11 +36,11 @@ def test_formats_results_in_quoted_units() -> None:
     assert view_model.state == PriceOptionState(
         price="1,234.5679",
         greeks=(
-            GreekState("Delta", "0.6368", "per 1.00 of spot"),
-            GreekState("Gamma", "0.018762", "in delta, per 1.00 of spot"),
-            GreekState("Vega", "0.3752", "per 1% volatility"),
-            GreekState("Theta", "-0.0176", "per day"),
-            GreekState("Rho", "0.5323", "per 1% interest rate"),
+            GreekState("Delta", "+0.6368", "if the stock rises 1.00"),
+            GreekState("Gamma", "+0.018762", "added to delta by that"),
+            GreekState("Vega", "+0.3752", "if volatility rises 1 point"),
+            GreekState("Theta", "-0.0176", "for each day that passes"),
+            GreekState("Rho", "+0.5323", "if interest rises 1 point"),
         ),
     )
 
@@ -46,6 +55,13 @@ def test_never_shows_negative_zero() -> None:
     presenter, view_model = setup()
     presenter.present_success(replace(OUTPUT, delta=-1e-9))
     assert view_model.state.greeks[0].value == "0.0000"
+
+
+def test_passes_on_the_values_for_the_chart() -> None:
+    presenter, view_model = setup()
+    points = (ValuePoint(90, 4, 0), ValuePoint(110, 15, 10))
+    presenter.present_success(replace(OUTPUT, values=points))
+    assert view_model.state.values == ValueState((90, 110), (4, 15), (0, 10), 100, 1234.56789)
 
 
 def test_errors_replace_the_previous_result() -> None:

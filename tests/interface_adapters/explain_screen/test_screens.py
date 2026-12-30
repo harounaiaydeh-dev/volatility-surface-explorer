@@ -21,20 +21,27 @@ from vol_surface.interface_adapters.load_chain.state import (
     QuoteState,
     StrikeState,
 )
-from vol_surface.interface_adapters.price_option.state import GreekState, PriceOptionState
+from vol_surface.interface_adapters.price_option.state import (
+    GreekState,
+    PriceOptionState,
+    ValueState,
+)
 
 FACTS = (Fact("Ticker", "ABC"),)
 
 
 def test_pricing_says_what_the_price_and_delta_mean() -> None:
-    greeks = (GreekState("Delta", "-0.3632", "per 1.00 of spot"),)
-    state = PriceOptionState(price="5.57", standard_error="± 0.01 standard error", greeks=greeks)
+    greeks = (GreekState("Delta", "-0.3632", "if the stock rises 1.00"),)
+    values = ValueState((90, 110), (12, 2), (10, 0), 100, 5.57)
+    state = PriceOptionState("5.57", "± 0.01 standard error", greeks, values)
     context = describe_pricing({"Spot price": "100"}, "put", "Monte Carlo", state)
     assert "the put is worth 5.57" in context.about
     assert "rises by 1.00, the put loses 0.3632" in context.about
     assert "Spot price: 100" in context.facts
     assert "Option price: 5.57 ± 0.01 standard error" in context.facts
-    assert "Delta: -0.3632 per 1.00 of spot" in context.facts
+    assert "Delta: -0.3632 if the stock rises 1.00" in context.facts
+    assert "white line today" in context.about
+    assert "With the stock at 90.00, worth 12.00 today and 10.00 at expiry" in context.facts
 
 
 def test_pricing_without_a_price() -> None:

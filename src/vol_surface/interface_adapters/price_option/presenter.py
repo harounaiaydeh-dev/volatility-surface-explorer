@@ -2,7 +2,11 @@
 
 from collections.abc import Mapping
 
-from vol_surface.interface_adapters.price_option.state import GreekState, PriceOptionState
+from vol_surface.interface_adapters.price_option.state import (
+    GreekState,
+    PriceOptionState,
+    ValueState,
+)
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.price_option.output_boundary import PriceOptionOutputBoundary
 from vol_surface.use_cases.price_option.output_data import InputProblem, PriceOptionOutputData
@@ -18,6 +22,25 @@ def _format(value: float, decimals: int = 4) -> str:
     return f"{round(value, decimals) + 0.0:,.{decimals}f}"
 
 
+def _change(value: float, decimals: int = 4) -> str:
+    """With a plus sign if it is positive, because it is a change in the price."""
+    text = _format(value, decimals)
+    return f"+{text}" if round(value, decimals) > 0 else text
+
+
+def _values(output_data: PriceOptionOutputData) -> ValueState | None:
+    points = output_data.values
+    if not points:
+        return None
+    return ValueState(
+        spots=tuple(point.spot for point in points),
+        today=tuple(point.today for point in points),
+        at_expiry=tuple(point.at_expiry for point in points),
+        spot=output_data.spot,
+        price=output_data.price,
+    )
+
+
 class PriceOptionPresenter(PriceOptionOutputBoundary):
     def __init__(self, view_model: ViewModel[PriceOptionState]) -> None:
         self._view_model = view_model
@@ -30,14 +53,17 @@ class PriceOptionPresenter(PriceOptionOutputBoundary):
                 standard_error="" if error is None else f"± {_format(error)} standard error",
                 # Scaled from raw derivatives to the units traders quote.
                 greeks=(
-                    GreekState("Delta", _format(output_data.delta), "per 1.00 of spot"),
+                    GreekState("Delta", _change(output_data.delta), "if the stock rises 1.00"),
+                    GreekState("Gamma", _change(output_data.gamma, 6), "added to delta by that"),
                     GreekState(
-                        "Gamma", _format(output_data.gamma, 6), "in delta, per 1.00 of spot"
+                        "Vega", _change(output_data.vega / 100), "if volatility rises 1 point"
                     ),
-                    GreekState("Vega", _format(output_data.vega / 100), "per 1% volatility"),
-                    GreekState("Theta", _format(output_data.theta / 365), "per day"),
-                    GreekState("Rho", _format(output_data.rho / 100), "per 1% interest rate"),
+                    GreekState(
+                        "Theta", _change(output_data.theta / 365), "for each day that passes"
+                    ),
+                    GreekState("Rho", _change(output_data.rho / 100), "if interest rises 1 point"),
                 ),
+                values=_values(output_data),
             )
         )
 

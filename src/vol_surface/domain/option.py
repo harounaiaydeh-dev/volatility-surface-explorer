@@ -24,6 +24,11 @@ class OptionContract:
         require_positive("strike", self.strike)
         require_positive("time to expiry", self.time_to_expiry)
 
+    def payoff(self, spot: float) -> float:
+        """What exercising pays when the stock is at `spot`. Never less than nothing."""
+        gain = spot - self.strike
+        return max(gain if self.option_type is OptionType.CALL else -gain, 0.0)
+
 
 @dataclass(frozen=True, slots=True)
 class OptionQuote:
