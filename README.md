@@ -145,6 +145,7 @@ volatility-surface-explorer/
       arbitrage_view.py
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
+      outlook_plots.py          Volatility and expected price by expiry
       chain_plot.py             Calls and puts by strike
       finding_plots.py          Why an arbitrage finding is a problem
       wrapped_list.py           List whose items can span several lines

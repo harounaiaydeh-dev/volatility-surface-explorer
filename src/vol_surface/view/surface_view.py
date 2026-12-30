@@ -1,14 +1,16 @@
-"""The volatility surface screen: the 3D surface beside one expiry's 2D smile."""
+"""The volatility surface screen: the 3D surface beside 2D charts of its expiries."""
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QSplitter, QStackedWidget, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
-from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
+from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState, SmileState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.expiry_picker import ExpiryPicker
+from vol_surface.view.outlook_plots import RangePlot, TermPlot
 from vol_surface.view.result_header import ResultHeader
+from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.smile_plot import SmilePlot
 from vol_surface.view.style import MUTED_STYLE, SMILE
@@ -36,8 +38,18 @@ class SurfaceView(QWidget):
 
         self.surface = SurfacePlot()
         self.expiry = ExpiryPicker()
-        self.expiry.currentIndexChanged.connect(self._show_smile)
-        self.smile = SmilePlot()
+        self.expiry.currentIndexChanged.connect(self._choose_expiry)
+        self.shown = SegmentedControl(
+            [("Smile", "smile"), ("By expiry", "term"), ("Price range", "range")]
+        )
+        self.shown.changed.connect(self._switch)
+        self.smile, self.term, self.range = SmilePlot(), TermPlot(), RangePlot()
+        self._pages = QStackedWidget()
+        for page in (self.smile, self.term, self.range):
+            self._pages.addWidget(page)
+        self.caption = QLabel()
+        self.caption.setWordWrap(True)
+        self.caption.setStyleSheet(MUTED_STYLE)
 
         self.charts = QSplitter(Qt.Orientation.Horizontal)
         hint = QLabel(
@@ -49,11 +61,13 @@ class SurfaceView(QWidget):
         surface_card = Card("Surface")
         surface_card.body.addWidget(self.surface, 1)
         surface_card.body.addWidget(hint)
-        smile_card = Card("Smile")
-        smile_card.body.addWidget(self.expiry)
-        smile_card.body.addWidget(self.smile, 1)
+        expiry_card = Card("Expiry")
+        expiry_card.body.addWidget(self.expiry)
+        expiry_card.body.addWidget(self.shown)
+        expiry_card.body.addWidget(self._pages, 1)
+        expiry_card.body.addWidget(self.caption)
         self.charts.addWidget(surface_card)
-        self.charts.addWidget(smile_card)
+        self.charts.addWidget(expiry_card)
         self.charts.setHandleWidth(12)
         self.charts.setSizes([640, 440])
 
@@ -81,14 +95,35 @@ class SurfaceView(QWidget):
             self.surface.clear_surface()
         else:
             self.surface.show_surface(state.surface)
+        for plot in (self.term, self.range):
+            plot.show_outlooks(state.smiles, state.spot)
         self.expiry.show_expiries(
             [smile.label for smile in state.smiles], [len(smile.strikes) for smile in state.smiles]
         )
 
-    def _show_smile(self, index: int) -> None:
+    def _choose_expiry(self, index: int) -> None:
         if index < 0:  # the list of expiries was emptied
             self.smile.clear_smile()
-        else:
-            smile = self._state.smiles[index]
-            self.smile.show_smile(smile, self._state.spot)
-            self.surface.show_smile(smile)
+            return
+        smile = self._state.smiles[index]
+        self.smile.show_smile(smile, self._state.spot)
+        self.surface.show_smile(smile)
+        self.term.choose(smile)
+        self.range.choose(smile)
+        self._describe(smile)
+
+    def _switch(self) -> None:
+        self._pages.setCurrentWidget(
+            {"smile": self.smile, "term": self.term, "range": self.range}[self.shown.value]
+        )
+        if self._state.smiles:
+            self._describe(self._state.smiles[self.expiry.currentIndex()])
+
+    def _describe(self, smile: SmileState) -> None:
+        self.caption.setText(
+            {
+                "smile": "Each point is one strike. Where it is higher, options cost more.",
+                "term": smile.volatility_text,
+                "range": smile.range_text,
+            }[self.shown.value]
+        )

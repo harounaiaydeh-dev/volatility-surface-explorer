@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 
 import numpy as np
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 
 from vol_surface.app.main import build_surface_view, now
 from vol_surface.data_access.demo_gateway import DemoGateway, demo_volatility
+from vol_surface.view.hover_plot import HoverPlot
 from vol_surface.view.shared_ticker import SharedTicker
 from vol_surface.view.surface_plot import fit_camera, nearest_visible, nice_ticks, triangles
 from vol_surface.view.surface_view import SurfaceView
@@ -66,6 +68,62 @@ def test_selecting_an_expiry_shows_its_smile(view: SurfaceView) -> None:
     assert date.fromisoformat(view.expiry.currentText()) > now().date()
     assert len(strikes) >= 3
     assert list(volatilities) != list(first[1])
+
+
+def hover(plot: HoverPlot, x: float) -> str:
+    QTest.qWait(50)  # until the chart is drawn, its scales are still the old ones
+    pixel = plot.getPlotItem().vb.mapViewToScene(QPointF(x, 0)).x()
+    QTest.mouseMove(plot.viewport(), QPoint(round(pixel), plot.height() // 2))
+    QTest.qWait(10)
+    return plot.readout.text() if plot.readout.isVisible() else ""
+
+
+def test_volatility_by_expiry_recovers_the_demo_volatility(view: SurfaceView) -> None:
+    build(view, "demo")
+    view.shown.buttons["term"].click()
+    assert view.term.isVisible()
+    assert not view.smile.isVisible()
+    years, volatilities = view.term.curve.getData()
+    assert list(years) == [smile.years for smile in view._state.smiles]
+    expected = [100 * demo_volatility(100 * math.exp(0.03 * t), t) for t in years]
+    assert list(volatilities) == pytest.approx(expected, abs=0.5)
+    low, high = view.term.getPlotItem().vb.viewRange()[1]
+    assert high - low >= 5  # changes of a fraction of a point must not fill the chart
+
+    smile = view._state.smiles[2]
+    view.expiry.setCurrentIndex(2)
+    assert view.term.chosen.getData()[0] == [smile.years]
+    assert smile.label in view.caption.text()
+    assert smile.label in hover(view.term, smile.years)
+
+
+def test_price_range_widens_from_the_spot_price(view: SurfaceView) -> None:
+    build(view, "demo")
+    view.shown.buttons["range"].click()
+    assert view.range.isVisible()
+    lows, highs = view.range.low.getData()[1], view.range.high.getData()[1]
+    assert lows[0] == highs[0] == 100
+    assert np.all(np.diff(lows) < 0)
+    assert np.all(np.diff(highs) > 0)
+
+    view.expiry.setCurrentIndex(4)
+    smile = view._state.smiles[4]
+    assert smile.outlook is not None
+    assert list(view.range.chosen.getData()[1]) == [smile.outlook.low, smile.outlook.high]
+    assert view.caption.text() == smile.range_text
+    assert smile.label in hover(view.range, smile.years)
+
+
+def test_an_expiry_without_an_outlook_is_left_out(view: SurfaceView) -> None:
+    build(view, "demo")
+    state = view._state
+    first = replace(state.smiles[0], outlook=None, volatility_text="No figure.")
+    view._show(replace(state, smiles=(first, *state.smiles[1:])))
+    view.expiry.setCurrentIndex(0)
+    view.shown.buttons["term"].click()
+    assert len(view.term.curve.getData()[0]) == len(state.smiles) - 1
+    assert not len(view.term.chosen.getData()[0])
+    assert view.caption.text() == "No figure."
 
 
 def test_errors_replace_the_previous_surface(view: SurfaceView) -> None:
