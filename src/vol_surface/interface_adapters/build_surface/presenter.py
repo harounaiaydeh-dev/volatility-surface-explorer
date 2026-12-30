@@ -4,6 +4,7 @@ import math
 
 from vol_surface.interface_adapters.build_surface.state import (
     BuildSurfaceState,
+    OutlookState,
     SmileState,
     SurfaceState,
 )
@@ -18,12 +19,46 @@ from vol_surface.interface_adapters.chain_text import (
 )
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.build_surface.output_boundary import BuildSurfaceOutputBoundary
-from vol_surface.use_cases.build_surface.output_data import BuildSurfaceOutputData, QuoteUsage
+from vol_surface.use_cases.build_surface.output_data import (
+    BuildSurfaceOutputData,
+    QuoteUsage,
+    SmileOutputData,
+)
 from vol_surface.use_cases.filtered_chain import LoadProblem
 
 
 def _quotes_used(usage: QuoteUsage) -> Fact:
     return usage_fact("Quotes used", usage.used, usage.left_out)
+
+
+def _smile(smile: SmileOutputData) -> SmileState:
+    label = smile.expiry.isoformat()
+    outlook = None
+    volatility_text = range_text = (
+        f"The strikes for {label} are all on one side of the forward price, "
+        "so there is no reliable figure for it."
+    )
+    if smile.outlook is not None:
+        found = smile.outlook
+        outlook = OutlookState(found.volatility * 100, found.low, found.high)
+        volatility_text = (
+            f"Options expiring on {label} imply a volatility of {found.volatility:.1%} a year, "
+            "for strikes at the forward price."
+        )
+        range_text = (
+            f"By {label}, options put the price between {found.low:,.2f} and {found.high:,.2f} "
+            "about two times in three. It is a measure of uncertainty, not a forecast."
+        )
+    return SmileState(
+        label=label,
+        years=smile.time_to_expiry,
+        log_moneyness=tuple(math.log(strike / smile.forward) for strike in smile.strikes),
+        strikes=smile.strikes,
+        volatilities=tuple(value * 100 for value in smile.volatilities),
+        outlook=outlook,
+        volatility_text=volatility_text,
+        range_text=range_text,
+    )
 
 
 class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
@@ -58,18 +93,7 @@ class BuildSurfacePresenter(BuildSurfaceOutputBoundary):
                         for forward in surface.forwards
                     ),
                 ),
-                smiles=tuple(
-                    SmileState(
-                        label=smile.expiry.isoformat(),
-                        years=smile.time_to_expiry,
-                        log_moneyness=tuple(
-                            math.log(strike / smile.forward) for strike in smile.strikes
-                        ),
-                        strikes=smile.strikes,
-                        volatilities=tuple(value * 100 for value in smile.volatilities),
-                    )
-                    for smile in output_data.smiles
-                ),
+                smiles=tuple(_smile(smile) for smile in output_data.smiles),
             )
         )
 

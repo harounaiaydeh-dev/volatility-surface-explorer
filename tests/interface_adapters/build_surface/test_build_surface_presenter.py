@@ -1,14 +1,16 @@
 import math
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
 
 from vol_surface.interface_adapters.build_surface.presenter import BuildSurfacePresenter
-from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
+from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState, OutlookState
 from vol_surface.interface_adapters.chain_text import Fact
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.build_surface.output_data import (
     BuildSurfaceOutputData,
+    OutlookOutputData,
     QuoteUsage,
     SmileOutputData,
     SurfaceOutputData,
@@ -23,7 +25,7 @@ def setup() -> tuple[BuildSurfacePresenter, ViewModel[BuildSurfaceState]]:
     return BuildSurfacePresenter(view_model), view_model
 
 
-def test_formats_a_surface_in_percentages() -> None:
+def present(*smiles: SmileOutputData) -> BuildSurfaceState:
     presenter, view_model = setup()
     presenter.present_success(
         BuildSurfaceOutputData(
@@ -35,10 +37,17 @@ def test_formats_a_surface_in_percentages() -> None:
             is_offline_copy=False,
             usage=USAGE,
             surface=SurfaceOutputData((-0.1, 0.1), (0.5, 1), ((0.25, None), (0.5, 0.75)), (50, 60)),
-            smiles=(SmileOutputData(date(2030, 1, 18), 0.5, 50, (45, 55), (0.25, 0.5), None),),
+            smiles=smiles,
         )
     )
-    state = view_model.state
+    return view_model.state
+
+
+SMILE = SmileOutputData(date(2030, 1, 18), 0.5, 50, (45, 55), (0.25, 0.5), None)
+
+
+def test_formats_a_surface_in_percentages() -> None:
+    state = present(SMILE)
     assert state.facts[:2] == (Fact("Ticker", "ABC"), Fact("Spot price", "50.00"))
     assert state.facts[-1] == Fact("Quotes used", "1,200 of 1,203")
     assert state.notice == "Showing data saved 2 hours ago."
@@ -50,6 +59,20 @@ def test_formats_a_surface_in_percentages() -> None:
     smile = state.smiles[0]
     assert (smile.label, smile.years, smile.volatilities) == ("2030-01-18", 0.5, (25, 50))
     assert smile.log_moneyness == pytest.approx((math.log(0.9), math.log(1.1)))
+
+
+def test_puts_the_outlook_into_words() -> None:
+    (smile,) = present(replace(SMILE, outlook=OutlookOutputData(0.375, 38.123, 64.5))).smiles
+    assert smile.outlook == OutlookState(37.5, 38.123, 64.5)
+    assert "2030-01-18 imply a volatility of 37.5%" in smile.volatility_text
+    assert "between 38.12 and 64.50" in smile.range_text
+
+
+def test_says_why_an_expiry_has_no_outlook() -> None:
+    (smile,) = present(SMILE).smiles
+    assert smile.outlook is None
+    assert "one side" in smile.volatility_text
+    assert "one side" in smile.range_text
 
 
 def test_too_little_data_still_says_what_was_left_out() -> None:

@@ -16,12 +16,24 @@ class SurfaceState:
 
 
 @dataclass(frozen=True, slots=True)
+class OutlookState:
+    """What options close to the forward price expect by one expiry."""
+
+    volatility: float  # a percentage
+    low: float
+    high: float
+
+
+@dataclass(frozen=True, slots=True)
 class SmileState:
     label: str
     years: float
     log_moneyness: tuple[float, ...]  # places the strikes on the surface
     strikes: tuple[float, ...]
     volatilities: tuple[float, ...]  # percentages
+    outlook: OutlookState | None  # None if no strikes surround the forward price
+    volatility_text: str  # these two put the outlook into words, or say why there is none
+    range_text: str
 
 
 @dataclass(frozen=True, slots=True)
