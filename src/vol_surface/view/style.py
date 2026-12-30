@@ -52,7 +52,7 @@ QLineEdit {{
     border: none;
     border-bottom: 2px solid {LINE};
     min-height: 32px;
-    font-size: 18px;
+    font-size: 21px;
     font-weight: 600;
     selection-background-color: {ACCENT};
     selection-color: {BACKGROUND};
