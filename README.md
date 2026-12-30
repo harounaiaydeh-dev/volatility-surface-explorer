@@ -53,7 +53,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** Too few valid quotes or expiries to build a surface.
 
 ### UC5: Check for arbitrage
-- **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. It lists each one with the options involved and, where there is a trade, its profit per share. Choosing one shows it on a chart, with the fair price limit and how far the quote is above it. The rules are explained in [the math](#the-math).
+- **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. A heading says how many it found. Each one comes with the options involved and, where there is a trade, its profit per share, the largest first. Choosing one shows it on a chart, with the wrong price joined to where it should be. A table lists them all. The rules are explained in [the math](#the-math).
 - **Error cases:** The same as loading a chain (UC2). Finding nothing is a normal result, and the app says so.
 
 ### UC6: Explain a screen
@@ -168,8 +168,9 @@ volatility-surface-explorer/
       range_plot.py             Expected price range by expiry
       date_line.py              Expiry dates along a line, to choose from
       chain_plot.py             Calls and puts by strike
-      finding_plots.py          Why an arbitrage finding is a problem
-      wrapped_list.py           List whose items can span several lines
+      finding_plot.py           Why an arbitrage finding is a problem
+      finding_list.py           Arbitrage findings to choose from
+      axis.py                   Round numbers for the bottom of a chart
       hover_plot.py             What the 2D charts share
       expiry_picker.py          List of expiry dates
       readout.py                Label that follows the mouse over a chart
@@ -181,7 +182,6 @@ volatility-surface-explorer/
       big_number.py             Price in the largest type that fits
       text_field.py             Labelled text box with an error message
       segmented_control.py      Row of buttons for choosing one option
-      card.py                   Title with its contents, shared by screens
       style.py                  Colours, stylesheet and small helpers
       icons/
       fonts/                    Instrument Sans, and the licence it comes with
