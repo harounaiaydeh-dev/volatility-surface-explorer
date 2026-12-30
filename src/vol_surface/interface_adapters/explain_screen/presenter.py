@@ -40,8 +40,8 @@ class ExplainScreenPresenter(ExplainScreenOutputBoundary):
         warning = ""
         if unknown_figures:
             warning = (
-                f"Not on this screen, so do not rely on it: {', '.join(unknown_figures)}. "
-                "The AI may have made it up."
+                f"Not on this screen: {', '.join(unknown_figures)}. "
+                "The AI worked it out or made it up, so do not rely on it."
             )
         if self._view_model.state.exchanges[-1].answer:
             self._update_last(is_answering=False, warning=warning)
