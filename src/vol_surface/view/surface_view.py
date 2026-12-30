@@ -4,7 +4,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QSizePolicy,
     QSplitter,
     QStackedWidget,
     QVBoxLayout,
@@ -26,6 +25,7 @@ from vol_surface.view.surface_plot import SurfacePlot
 from vol_surface.view.ticker_bar import TickerBar
 
 _NO_COMPARISON = "Compare"
+_DATE_WIDTH = 136  # pixels, enough for a date and the arrow beside it
 
 
 class SurfaceView(QWidget):
@@ -75,8 +75,7 @@ class SurfaceView(QWidget):
         expiries = QHBoxLayout()
         expiries.setSpacing(8)
         for picker in (self.expiry, self.compared):
-            # Equal halves, whatever the text in them.
-            picker.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            picker.setMinimumWidth(_DATE_WIDTH)
             expiries.addWidget(picker, 1)
         expiry_card.body.addLayout(expiries)
         expiry_card.body.addWidget(self._pages, 1)
