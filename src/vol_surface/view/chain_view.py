@@ -5,12 +5,15 @@ from collections.abc import Callable
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
+from vol_surface.interface_adapters.explain_screen.screens import describe_chain
+from vol_surface.interface_adapters.explain_screen.state import ScreenContext
 from vol_surface.interface_adapters.load_chain.controller import LoadChainController
 from vol_surface.interface_adapters.load_chain.state import COLUMNS, LoadChainState, QuoteState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.chain_plot import ChainPlot
 from vol_surface.view.expiry_picker import ExpiryPicker
+from vol_surface.view.explainable_screen import ExplainableScreen
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.shared_ticker import SharedTicker
@@ -27,7 +30,7 @@ MEASURES: dict[str, tuple[str, Callable[[QuoteState], int]]] = {
 }
 
 
-class ChainView(QWidget):
+class ChainView(ExplainableScreen):
     # The view model is updated on the worker's thread. Passing its state through
     # a signal moves it to the UI thread, the only one allowed to touch widgets.
     _state_changed = Signal(object)
@@ -95,6 +98,11 @@ class ChainView(QWidget):
         card.body.addWidget(hint)
         return card
 
+    def context(self) -> ScreenContext:
+        index = self.expiry.currentIndex()
+        expiry = self._state.expiries[index] if index >= 0 else None
+        return describe_chain(self._state, expiry, self.measure.value)
+
     def _switch(self) -> None:
         self._pages.setCurrentIndex(0 if self.shown_as.value == "chart" else 1)
 
@@ -113,6 +121,7 @@ class ChainView(QWidget):
 
     def _draw(self) -> None:
         """Show the chosen expiry and measure on the chart."""
+        self.context_changed.emit()
         index = self.expiry.currentIndex()
         if index < 0:  # there are no expiries
             self.chart.clear_strikes()

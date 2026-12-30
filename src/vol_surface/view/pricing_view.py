@@ -15,10 +15,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from vol_surface.interface_adapters.explain_screen.screens import describe_pricing
+from vol_surface.interface_adapters.explain_screen.state import ScreenContext
 from vol_surface.interface_adapters.price_option.controller import PriceOptionController
 from vol_surface.interface_adapters.price_option.state import PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
+from vol_surface.view.explainable_screen import ExplainableScreen
 from vol_surface.view.greek_tile import GreekTile
 from vol_surface.view.segmented_control import SegmentedControl
 from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, NO_VALUE
@@ -37,7 +40,7 @@ FIELDS = (
 TYPING_PAUSE_MS = 250
 
 
-class PricingView(QWidget):
+class PricingView(ExplainableScreen):
     def __init__(
         self,
         controller: PriceOptionController,
@@ -46,6 +49,7 @@ class PricingView(QWidget):
     ) -> None:
         super().__init__()
         self._controller = controller
+        self._state = view_model.state
 
         self.fields = {name: TextField(label, value) for name, label, value in FIELDS}
         self.option_type = SegmentedControl([("Call", "call"), ("Put", "put")])
@@ -119,7 +123,12 @@ class PricingView(QWidget):
             model=self.model.value,
         )
 
+    def context(self) -> ScreenContext:
+        inputs = {label: self.fields[name].input.text() for name, label, _ in FIELDS}
+        return describe_pricing(inputs, self.option_type.value, self.model.value, self._state)
+
     def _show(self, state: PriceOptionState) -> None:
+        self._state = state
         self.price.setText(state.price or NO_VALUE)
         self.price_note.setText(state.error or state.standard_error)
         self.price_note.setStyleSheet(ERROR_STYLE if state.error else MUTED_STYLE)
@@ -133,6 +142,7 @@ class PricingView(QWidget):
         if not state.greeks:  # keep the tiles, so that the screen does not jump
             for tile in self.greeks.values():
                 tile.clear()
+        self.context_changed.emit()
 
     def _add_tile(self, name: str) -> None:
         """Two tiles on the first row, then three on each row after it."""

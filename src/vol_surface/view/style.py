@@ -33,6 +33,7 @@ SURFACE_RAMP = ("#177564", "#1d8d79", "#27a68f", "#45c3aa", "#84dac7", "#c2efe4"
 
 ERROR_STYLE = f"color: {ERROR};"
 MUTED_STYLE = f"color: {MUTED};"
+WARNING_STYLE = f"color: {SMILE};"
 
 NO_VALUE = "\N{EN DASH}"  # stands in for a number that could not be worked out
 
@@ -49,6 +50,22 @@ QFrame#card {{
 QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 15px; font-weight: 600; }}
 
 QFrame#sidebar {{ background: {SIDEBAR}; border: none; border-right: 1px solid {BORDER}; }}
+QFrame#explainPanel {{
+    background: {SIDEBAR};
+    border: none;
+    border-left: 1px solid {BORDER};
+}}
+QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
+QLabel#question {{ background: {FIELD}; border-radius: 8px; padding: 8px 12px; }}
+QPushButton#explain {{
+    background: {CARD};
+    color: {TEXT};
+    border-color: {BORDER};
+    font-weight: 500;
+}}
+QPushButton#explain:hover {{ border-color: {MUTED}; }}
+QPushButton#explain:focus {{ border-color: {TEXT}; }}
+QPushButton#explain:checked {{ color: {ACCENT}; border-color: {ACCENT}; }}
 QLabel#appTitle {{ font-size: 15px; font-weight: 700; padding: 0 12px; }}
 QLabel#screenTitle {{ font-size: 24px; font-weight: 600; }}
 

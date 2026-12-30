@@ -51,3 +51,7 @@ def test_buttons_have_icons_and_shortcuts(window: MainWindow) -> None:
     buttons = window.sidebar.findChildren(QPushButton)
     assert [button.shortcut().toString() for button in buttons] == ["Ctrl+1", "Ctrl+2"]
     assert not any(button.icon().isNull() for button in buttons)
+
+
+def test_has_no_explain_button_without_a_panel(window: MainWindow) -> None:
+    assert not window.explain.isVisible()

@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from vol_surface.app.main import build_american_tree, parse_args
+from vol_surface.app.main import LANGUAGE_MODEL, build_american_tree, parse_args
 from vol_surface.domain.market import MarketInputs
 from vol_surface.domain.option import OptionContract, OptionType
 from vol_surface.domain.pricing.binomial_tree import BinomialTree
@@ -36,3 +36,8 @@ def test_both_trees_use_the_number_of_steps_asked_for(monkeypatch: pytest.Monkey
     monkeypatch.delitem(sys.modules, ADAPTER, raising=False)
     monkeypatch.setitem(sys.modules, "vol_native", None)
     assert build_american_tree(50).price(put, market, 0.2).value == expected
+
+
+def test_language_model_can_be_chosen() -> None:
+    assert parse_args([]).ai_model == LANGUAGE_MODEL
+    assert parse_args(["--ai-model", "tiny"]).ai_model == "tiny"

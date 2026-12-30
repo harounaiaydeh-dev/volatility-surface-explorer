@@ -7,14 +7,16 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStackedWidget,
     QVBoxLayout,
-    QWidget,
 )
 
 from vol_surface.interface_adapters.build_surface.controller import BuildSurfaceController
-from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
+from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState, SmileState
+from vol_surface.interface_adapters.explain_screen.screens import describe_surface
+from vol_surface.interface_adapters.explain_screen.state import ScreenContext
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
 from vol_surface.view.expiry_picker import ExpiryPicker
+from vol_surface.view.explainable_screen import ExplainableScreen
 from vol_surface.view.outlook_plots import RangePlot, TermPlot
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
@@ -28,7 +30,7 @@ _NO_COMPARISON = "Compare"
 _DATE_WIDTH = 136  # pixels, enough for a date and the arrow beside it
 
 
-class SurfaceView(QWidget):
+class SurfaceView(ExplainableScreen):
     # Moves state from the worker's thread to the UI thread, as in ChainView.
     _state_changed = Signal(object)
 
@@ -116,22 +118,32 @@ class SurfaceView(QWidget):
         # Counted as the largest, so that nothing is compared until the user asks for it.
         self.compared.show_expiries([_NO_COMPARISON, *labels], [1] + [0] * len(labels))
 
+    def context(self) -> ScreenContext:
+        smile, compared = self._chosen()
+        return describe_surface(self._state, smile, self.shown.value, compared)
+
+    def _chosen(self) -> tuple[SmileState | None, SmileState | None]:
+        """The chosen expiry, and the one to compare it with."""
+        index = self.expiry.currentIndex()
+        if index < 0:  # the list of expiries was emptied
+            return None, None
+        smiles = self._state.smiles
+        other = self.compared.currentIndex() - 1  # the first entry stands for no comparison
+        compare = self.shown.value == "smile" and other >= 0 and other != index
+        return smiles[index], smiles[other] if compare else None
+
     def _refresh(self) -> None:
         """Show what the lists and buttons above the charts ask for."""
+        self.context_changed.emit()
         shown = self.shown.value
         self.compared.setVisible(shown == "smile")
         self._pages.setCurrentWidget(
             {"smile": self.smile, "term": self.term, "range": self.range}[shown]
         )
-        index = self.expiry.currentIndex()
-        if index < 0:  # the list of expiries was emptied
+        smile, compared = self._chosen()
+        if smile is None:
             self.smile.clear_smile()
             return
-        smile = self._state.smiles[index]
-        other = self.compared.currentIndex() - 1  # the first entry stands for no comparison
-        compared = None
-        if shown == "smile" and other >= 0 and other != index:
-            compared = self._state.smiles[other]
 
         self.smile.show_smile(smile, self._state.spot, compared)
         self.surface.show_smile(smile, compared)

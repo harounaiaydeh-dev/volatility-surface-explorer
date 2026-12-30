@@ -16,8 +16,11 @@ from vol_surface.interface_adapters.check_arbitrage.state import (
     CheckArbitrageState,
     PriceChart,
 )
+from vol_surface.interface_adapters.explain_screen.screens import describe_arbitrage
+from vol_surface.interface_adapters.explain_screen.state import ScreenContext
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.view.card import Card
+from vol_surface.view.explainable_screen import ExplainableScreen
 from vol_surface.view.finding_plots import MovePlot, PricePlot
 from vol_surface.view.result_header import ResultHeader
 from vol_surface.view.segmented_control import SegmentedControl
@@ -29,7 +32,7 @@ from vol_surface.view.wrapped_list import WrappedList
 FITTED_COLUMNS = ("Expiry", "Details", "Profit per share")  # the other one gets what is left
 
 
-class ArbitrageView(QWidget):
+class ArbitrageView(ExplainableScreen):
     # Moves state from the worker's thread to the UI thread, as in ChainView.
     _state_changed = Signal(object)
 
@@ -100,10 +103,15 @@ class ArbitrageView(QWidget):
         row.addWidget(reason, 2)
         return page
 
+    def context(self) -> ScreenContext:
+        chosen = self.findings.currentRow()
+        return describe_arbitrage(self._state, chosen if chosen >= 0 else None)
+
     def _switch(self) -> None:
         self._pages.setCurrentIndex(0 if self.shown_as.value == "chart" else 1)
 
     def _explain(self, index: int) -> None:
+        self.context_changed.emit()
         if index < 0:  # the list was emptied
             return
         finding = self._state.findings[index]
@@ -128,3 +136,4 @@ class ArbitrageView(QWidget):
         )
         self.findings.setCurrentRow(0)
         self.results.setVisible(bool(state.findings))
+        self.context_changed.emit()  # even if there were no findings before or after

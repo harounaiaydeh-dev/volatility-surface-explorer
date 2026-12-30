@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from vol_surface.data_access.cached_gateway import CachedGateway
 from vol_surface.data_access.demo_gateway import DEMO_TICKER, DemoGateway
+from vol_surface.data_access.ollama_model import OllamaModel
 from vol_surface.data_access.scipy_interpolator import ScipyInterpolator
 from vol_surface.data_access.sqlite_chain_cache import SqliteChainCache
 from vol_surface.data_access.yfinance_gateway import YFinanceGateway
@@ -34,6 +35,9 @@ from vol_surface.interface_adapters.build_surface.state import BuildSurfaceState
 from vol_surface.interface_adapters.check_arbitrage.controller import CheckArbitrageController
 from vol_surface.interface_adapters.check_arbitrage.presenter import CheckArbitragePresenter
 from vol_surface.interface_adapters.check_arbitrage.state import CheckArbitrageState
+from vol_surface.interface_adapters.explain_screen.controller import ExplainScreenController
+from vol_surface.interface_adapters.explain_screen.presenter import ExplainScreenPresenter
+from vol_surface.interface_adapters.explain_screen.state import ExplainScreenState
 from vol_surface.interface_adapters.load_chain.controller import LoadChainController
 from vol_surface.interface_adapters.load_chain.presenter import LoadChainPresenter
 from vol_surface.interface_adapters.load_chain.state import LoadChainState
@@ -43,14 +47,16 @@ from vol_surface.interface_adapters.price_option.state import PriceOptionState
 from vol_surface.interface_adapters.view_model import ViewModel
 from vol_surface.use_cases.build_surface.interactor import BuildSurfaceInteractor
 from vol_surface.use_cases.check_arbitrage.interactor import CheckArbitrageInteractor
+from vol_surface.use_cases.explain_screen.interactor import ExplainScreenInteractor
 from vol_surface.use_cases.filtered_chain import FilteredChainLoader
-from vol_surface.use_cases.gateways import OptionsChainGateway
+from vol_surface.use_cases.gateways import LanguageModel, OptionsChainGateway
 from vol_surface.use_cases.load_chain.interactor import LoadChainInteractor
 from vol_surface.use_cases.price_option.interactor import PriceOptionInteractor
 from vol_surface.use_cases.solve_implied_vol.interactor import SolveImpliedVolInteractor
 from vol_surface.use_cases.surface_builder import SurfaceBuilder
 from vol_surface.view.arbitrage_view import ArbitrageView
 from vol_surface.view.chain_view import ChainView
+from vol_surface.view.explain_panel import ExplainPanel
 from vol_surface.view.main_window import MainWindow
 from vol_surface.view.pricing_view import PricingView
 from vol_surface.view.shared_ticker import SharedTicker
@@ -71,6 +77,9 @@ VOLATILITY_TOLERANCE = 1e-6
 # turns, so with Python's default of 0.005 the window freezes while a surface is built.
 THREAD_TURN = 0.0001
 
+# The best explanations of those tried that still fit on a computer with 8 GB of memory.
+LANGUAGE_MODEL = "qwen3.5:4b"
+
 
 def now() -> datetime:
     return datetime.now(UTC)
@@ -82,6 +91,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--demo",
         action="store_true",
         help="use offline sample data",
+    )
+    parser.add_argument(
+        "--ai-model",
+        default=LANGUAGE_MODEL,
+        metavar="NAME",
+        help="the Ollama model that explains the screens (default: %(default)s)",
     )
     return parser.parse_args(argv)
 
@@ -164,6 +179,12 @@ def build_arbitrage_view(gateway: OptionsChainGateway, ticker: SharedTicker) -> 
     return ArbitrageView(CheckArbitrageController(interactor), view_model, ticker)
 
 
+def build_explain_panel(model: LanguageModel) -> ExplainPanel:
+    view_model = ViewModel(ExplainScreenState())
+    interactor = ExplainScreenInteractor(ExplainScreenPresenter(view_model), model)
+    return ExplainPanel(ExplainScreenController(interactor), view_model)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     sys.setswitchinterval(THREAD_TURN)
@@ -179,7 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         gateway, ticker = build_live_gateway(Path(cache_folder) / "chains.sqlite"), SharedTicker()
 
-    window = MainWindow()
+    window = MainWindow(build_explain_panel(OllamaModel(args.ai_model)))
     window.add_screen(build_pricing_view(), "Pricing", "pricing")
     window.add_screen(build_chain_view(gateway, ticker), "Options chain", "chain")
     window.add_screen(build_surface_view(gateway, ticker), "Volatility surface", "surface")
