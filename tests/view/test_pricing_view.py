@@ -83,6 +83,23 @@ def test_monte_carlo_shows_its_error_and_greeks_note(view: PricingView) -> None:
     assert "Black-Scholes" in view.greeks_note.text()
 
 
+def test_american_put_is_worth_more_and_borrows_its_greeks(view: PricingView) -> None:
+    view.option_type.buttons["put"].click()
+    view.model.buttons["American tree"].click()
+    assert float(view.price.text()) == pytest.approx(6.09, abs=0.005)  # 5.5735 if European
+    assert not view.price_note.text()
+    assert view.greeks_note.text() == (
+        "American tree does not calculate Greeks. These are from Black-Scholes."
+    )
+
+
+def test_american_tree_reports_extreme_inputs(view: PricingView) -> None:
+    view.model.buttons["American tree"].click()
+    fill(view, "volatility", "5000")
+    assert "too extreme" in view.price_note.text()
+    assert view.price.text() == NO_VALUE
+
+
 def test_bad_fields_are_marked_and_the_old_price_cleared(view: PricingView) -> None:
     fill(view, "spot", "abc")
     fill(view, "volatility", "0")

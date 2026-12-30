@@ -21,6 +21,7 @@ from vol_surface.domain.arbitrage.strike_order import StrikeOrderCheck
 from vol_surface.domain.filters.arbitrage_bounds import ArbitrageBoundsFilter
 from vol_surface.domain.filters.liquidity import LiquidityFilter
 from vol_surface.domain.filters.spread import SpreadFilter
+from vol_surface.domain.pricing.binomial_tree import BinomialTree
 from vol_surface.domain.pricing.black_scholes import BlackScholes
 from vol_surface.domain.pricing.monte_carlo import MonteCarlo
 from vol_surface.domain.pricing.pricing_model import PricingModel
@@ -79,6 +80,7 @@ def build_pricing_view() -> PricingView:
     models: dict[str, PricingModel] = {
         "Black-Scholes": black_scholes,
         "Monte Carlo": MonteCarlo(),
+        "American tree": BinomialTree(),
     }
     view_model = ViewModel(PriceOptionState())
     interactor = PriceOptionInteractor(
