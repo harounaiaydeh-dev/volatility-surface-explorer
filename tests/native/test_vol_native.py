@@ -1,7 +1,9 @@
 """Checks the C++ package on its own. Skipped if it is not installed."""
 
 import math
+import time
 from itertools import product
+from threading import Event, Thread
 
 import pytest
 
@@ -101,3 +103,24 @@ def test_inputs_must_be_named() -> None:
 
 def test_says_which_compiler_built_it() -> None:
     assert vol_native.compiler
+
+
+def test_many_short_calls_are_quick_while_another_thread_is_busy() -> None:
+    """Giving way on every call means queueing for the next turn thousands of times."""
+    stop = Event()
+
+    def keep_busy() -> None:
+        while not stop.is_set():
+            pass
+
+    other = Thread(target=keep_busy)
+    other.start()
+    try:
+        start = time.perf_counter()
+        for _ in range(3_000):
+            vol_native.binomial_price(**{**INPUTS, "steps": 200})
+        elapsed = time.perf_counter() - start
+    finally:
+        stop.set()
+        other.join()
+    assert elapsed < 2  # several times that if every call gives way

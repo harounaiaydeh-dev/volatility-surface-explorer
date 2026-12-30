@@ -11,8 +11,9 @@ namespace {
 
 double binomial_price(double spot, double strike, double years, double rate, double dividend_yield,
                       double volatility, bool is_call, int steps, bool early_exercise) {
-    // Nothing below touches Python, so its other threads can run in the meantime.
-    const py::gil_scoped_release release;
+    // Python's other threads wait while this runs. Letting them in is meant for long work.
+    // Here a call takes microseconds, and a solver making thousands of them would spend far
+    // longer waiting for its next turn than calculating.
     return vol_native::binomial_price({strike, years, is_call}, {spot, rate, dividend_yield},
                                       volatility, steps, early_exercise);
 }
