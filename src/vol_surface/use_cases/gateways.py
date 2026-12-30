@@ -1,8 +1,9 @@
 """Interfaces the use cases need from the outside world, and the errors they may raise."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass
+from enum import Enum
 
 from vol_surface.domain.chain import OptionsChain
 from vol_surface.domain.surface import VolatilityPoint, VolatilitySurface
@@ -56,4 +57,42 @@ class SurfaceInterpolator(ABC):
         """Fit a surface through the points, without extrapolating beyond them.
 
         Needs at least two expiries, each with at least two different strikes.
+        """
+
+
+class LanguageModelError(Exception):
+    """The language model could not answer."""
+
+
+class ModelNotRunningError(LanguageModelError):
+    """The program that runs the model is not installed or not started."""
+
+
+class ModelNotInstalledError(LanguageModelError):
+    """That program is running, but does not have the model."""
+
+
+class Role(Enum):
+    SYSTEM = "system"
+    USER = "user"
+    ASSISTANT = "assistant"
+
+
+@dataclass(frozen=True, slots=True)
+class Message:
+    role: Role
+    text: str
+
+
+class LanguageModel(ABC):
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """What the user would install it by."""
+
+    @abstractmethod
+    def reply(self, messages: Sequence[Message]) -> Generator[str]:
+        """The next message, in parts as they are written. Closing it stops the model.
+
+        Raises ModelNotRunningError, ModelNotInstalledError or LanguageModelError.
         """
