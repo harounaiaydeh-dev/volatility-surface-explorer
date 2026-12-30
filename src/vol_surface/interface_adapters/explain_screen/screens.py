@@ -28,15 +28,25 @@ _VOLATILITY = (
     "Implied volatility is how much the stock would have to swing, per year, to justify an "
     "option's price. Dearer options have a higher one."
 )
+EXPLAIN = "Explain what I am looking at"
 _LOAD = "Load a ticker to see this screen explained with its own figures."
 
 
 def _context(
-    screen: str, about: Sequence[str], facts: Sequence[str], background: str
+    screen: str,
+    about: Sequence[str],
+    facts: Sequence[str],
+    questions: Sequence[str],
+    background: str,
 ) -> ScreenContext:
-    """Leaves out empty sentences and facts."""
+    """Leaves out empty sentences and facts. The first of `about` gets its own paragraph."""
+    first, *rest = filter(None, about)
     return ScreenContext(
-        screen, " ".join(filter(None, about)), tuple(filter(None, facts)), background
+        screen,
+        "\n\n".join(filter(None, (first, " ".join(rest)))),
+        tuple(filter(None, facts)),
+        background,
+        (EXPLAIN, *questions),
     )
 
 
@@ -52,6 +62,11 @@ def _spread(items: Sequence[Item], count: int) -> list[Item]:
 
 
 # --- Pricing ---
+
+_PRICING_QUESTIONS = (
+    "What do Delta, Gamma and Theta mean?",
+    "How do the three models differ?",
+)
 
 _PRICING_BACKGROUND = """\
 Delta is how much the option's price moves when the stock rises by 1.00. It is positive for \
@@ -102,10 +117,15 @@ def describe_pricing(
     else:
         about.append("There is no price yet, because some inputs cannot be used.")
         facts.append("No price: some inputs are missing or cannot be used.")
-    return _context("Pricing", about, facts, _PRICING_BACKGROUND)
+    return _context("Pricing", about, facts, _PRICING_QUESTIONS, _PRICING_BACKGROUND)
 
 
 # --- Options chain ---
+
+_CHAIN_QUESTIONS = (
+    "What does a long bar tell me?",
+    "How does open interest differ from volume?",
+)
 
 _CHAIN_BACKGROUND = """\
 Volume is the number of contracts traded in the latest session. Open interest is the number \
@@ -124,7 +144,7 @@ def describe_chain(
     facts = _facts(state.facts)
     if expiry is None:
         about.append(_LOAD)
-        return _context("Options chain", about, facts, _CHAIN_BACKGROUND)
+        return _context("Options chain", about, facts, _CHAIN_QUESTIONS, _CHAIN_BACKGROUND)
 
     counted = "contracts traded" if measure == "volume" else "contracts still open"
     about.append(
@@ -156,7 +176,7 @@ def describe_chain(
         for quote in filter(None, (near.call, near.put)):
             facts.append(f"Strike {near.strike:,.2f}, near the spot price. {quote.summary}")
     facts.append(state.detail)
-    return _context("Options chain", about, facts, _CHAIN_BACKGROUND)
+    return _context("Options chain", about, facts, _CHAIN_QUESTIONS, _CHAIN_BACKGROUND)
 
 
 def _volume(quote: QuoteState) -> int:
@@ -168,6 +188,11 @@ def _open_interest(quote: QuoteState) -> int:
 
 
 # --- Volatility surface ---
+
+_SURFACE_QUESTIONS = (
+    "Why are some strikes dearer than others?",
+    "What does the price range tell me?",
+)
 
 _SURFACE_BACKGROUND = """\
 If all options agreed on how much the stock will swing, the surface would be flat. For stocks, \
@@ -188,7 +213,7 @@ def describe_surface(
     facts = _facts(state.facts)
     if smile is None:
         about.append(f"This screen draws it for every strike and expiry. {_LOAD}")
-        return _context("Volatility surface", about, facts, _SURFACE_BACKGROUND)
+        return _context("Volatility surface", about, facts, _SURFACE_QUESTIONS, _SURFACE_BACKGROUND)
 
     about.append("The surface shows it for every strike and expiry: the higher, the dearer.")
     facts += [f"Chosen expiry: {smile.label}, in {smile.years:.2f} years"]
@@ -216,7 +241,7 @@ def describe_surface(
             f"Expiry {one.label}: {one.outlook.volatility:.1f}% volatility at the forward "
             f"price, price range {one.outlook.low:,.2f} to {one.outlook.high:,.2f}"
         )
-    return _context("Volatility surface", about, facts, _SURFACE_BACKGROUND)
+    return _context("Volatility surface", about, facts, _SURFACE_QUESTIONS, _SURFACE_BACKGROUND)
 
 
 def _slope(smile: SmileState) -> str:
@@ -246,6 +271,11 @@ def _trend(smiles: Sequence[SmileState]) -> str:
 
 
 # --- Arbitrage ---
+
+_ARBITRAGE_QUESTIONS = (
+    "Why would a price be wrong?",
+    "Could anyone make money from this?",
+)
 
 _ARBITRAGE_BACKGROUND = """\
 Arbitrage is a trade that cannot lose money. Three rules are checked on prices. An option that \
@@ -279,7 +309,7 @@ def describe_arbitrage(state: CheckArbitrageState, finding: int | None) -> Scree
         about.append(f"{state.title}. {state.detail}")
     else:
         about.append(_LOAD)
-    return _context("Arbitrage", about, facts, _ARBITRAGE_BACKGROUND)
+    return _context("Arbitrage", about, facts, _ARBITRAGE_QUESTIONS, _ARBITRAGE_BACKGROUND)
 
 
 def _summary(finding: FindingState) -> str:

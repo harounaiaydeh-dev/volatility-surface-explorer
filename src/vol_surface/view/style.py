@@ -45,7 +45,7 @@ QLabel#finding {{ font-size: 28px; font-weight: 600; }}
 QLabel#startTitle {{ font-size: 40px; font-weight: 600; }}
 QLabel#startText {{ font-size: 18px; color: {MUTED}; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
-QLabel#question {{ background: {RAISED}; border-radius: 12px; padding: 8px 14px; }}
+QLabel#question {{ font-weight: 600; }}
 
 QLineEdit {{
     background: transparent;
@@ -110,6 +110,20 @@ QPushButton:disabled, QPushButton#main:disabled {{
     border-color: {FAINT};
     color: {MUTED};
 }}
+
+QPushButton#link {{
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0 4px;
+    margin-left: -5px;
+    min-height: 28px;
+    font-weight: 400;
+    text-align: left;
+    text-decoration: underline;
+}}
+QPushButton#link:hover {{ color: {ACCENT}; }}
+QPushButton#link:focus {{ border-color: {ACCENT}; }}
 
 QPushButton#navigation {{
     background: transparent;

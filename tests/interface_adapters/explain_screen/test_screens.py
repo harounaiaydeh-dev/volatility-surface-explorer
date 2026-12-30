@@ -11,6 +11,7 @@ from vol_surface.interface_adapters.check_arbitrage.state import (
     MarkState,
 )
 from vol_surface.interface_adapters.explain_screen.screens import (
+    EXPLAIN,
     describe_arbitrage,
     describe_chain,
     describe_pricing,
@@ -152,3 +153,15 @@ def test_every_ticker_screen_can_be_explained_before_it_has_data() -> None:
         describe_arbitrage(CheckArbitrageState(), None),
     ):
         assert "Load a ticker" in context.about
+
+
+def test_every_screen_has_questions_to_ask() -> None:
+    for context in (
+        describe_pricing({}, "call", "Black-Scholes", PriceOptionState()),
+        describe_chain(LoadChainState(), None, "volume"),
+        describe_surface(BuildSurfaceState(), None, "smile", None),
+        describe_arbitrage(CheckArbitrageState(), None),
+    ):
+        assert context.questions[0] == EXPLAIN
+        assert len(set(context.questions)) == 3
+        assert context.about.count("\n\n") == 1  # what the screen is for, then what is on it

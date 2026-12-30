@@ -5,8 +5,9 @@ from collections.abc import Callable, Generator, Iterator, Sequence
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QTextDocument
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from vol_surface.app.main import (
     build_arbitrage_view,
@@ -18,7 +19,7 @@ from vol_surface.app.main import (
 )
 from vol_surface.data_access.demo_gateway import DemoGateway
 from vol_surface.use_cases.gateways import LanguageModel, Message, ModelNotRunningError
-from vol_surface.view.explain_panel import ExplainPanel
+from vol_surface.view.explain_panel import ExplainPanel, Prose
 from vol_surface.view.main_window import MainWindow
 from vol_surface.view.pricing_view import PricingView
 from vol_surface.view.shared_ticker import SharedTicker
@@ -136,13 +137,39 @@ def test_follows_the_screens(window: MainWindow, panel: ExplainPanel) -> None:
 
 
 def test_shows_the_answer(panel: ExplainPanel) -> None:
-    panel.explain.click()
+    panel.questions[0].click()
+    assert not panel.suggestions.isVisible()  # one at a time
     until(lambda: panel.send.text() == "Ask")
+    QTest.qWait(10)
     [exchange] = panel.exchanges
     assert exchange.answer.text() == "An option."
     assert not exchange.note.isVisible()
-    assert not panel.explain.isVisible()  # it has been explained
     assert "10.4506" in panel.about.text()
+
+
+def test_suggests_questions_until_they_are_asked(
+    window: MainWindow, panel: ExplainPanel, model: FakeModel
+) -> None:
+    first, second, third = [link.text() for link in panel.questions]
+    panel.questions[1].click()
+    until(lambda: panel.send.text() == "Ask")
+    assert model.messages[-1].text == second
+    assert [link.text() for link in panel.questions] == [first, third]
+    assert panel.suggestions.isVisible()
+    for question in (first, third):
+        ask_and_wait(panel, question)  # typing it counts too
+    assert not panel.suggestions.isVisible()
+    window.navigation._group.button(1).click()
+    assert len(panel.questions) == 3  # about another screen
+
+
+def test_shows_an_answer_as_it_is_written() -> None:
+    QApplication.instance() or QApplication([])
+    prose = Prose("One <b>bold</b> & more\n\nTwo")
+    assert prose.text() == "One <b>bold</b> & more\n\nTwo"
+    document = QTextDocument()
+    document.setHtml(QLabel.text(prose))
+    assert document.toPlainText() == "One <b>bold</b> & more\nTwo"
 
 
 def test_warns_about_a_made_up_figure(panel: ExplainPanel, model: FakeModel) -> None:
