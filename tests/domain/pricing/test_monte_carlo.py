@@ -55,3 +55,24 @@ def test_rejects_too_few_paths() -> None:
 def test_rejects_bad_volatility(bad: float) -> None:
     with pytest.raises(ValueError, match="volatility"):
         MonteCarlo(paths=10).price(AT_THE_MONEY, MARKET, bad)
+
+
+@pytest.mark.parametrize("option_type", OptionType)
+@pytest.mark.parametrize("strike", [80.0, 100.0, 125.0])
+def test_greeks_match_black_scholes(strike: float, option_type: OptionType) -> None:
+    contract = OptionContract(strike, 1, option_type)
+    exact = BlackScholes().greeks(contract, MARKET, 0.2)
+    estimate = MonteCarlo(paths=1_000_000, seed=42).greeks(contract, MARKET, 0.2)
+
+    # Each allowance is about four standard errors.
+    assert estimate.delta == pytest.approx(exact.delta, abs=0.003)
+    assert estimate.gamma == pytest.approx(exact.gamma, abs=0.00015)
+    assert estimate.vega == pytest.approx(exact.vega, abs=0.4)
+    assert estimate.theta == pytest.approx(exact.theta, abs=0.05)
+    assert estimate.rho == pytest.approx(exact.rho, abs=0.25)
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.2, math.nan, math.inf])
+def test_greeks_reject_bad_volatility(bad: float) -> None:
+    with pytest.raises(ValueError, match="volatility"):
+        MonteCarlo(paths=10).greeks(AT_THE_MONEY, MARKET, bad)
