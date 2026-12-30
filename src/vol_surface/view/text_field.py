@@ -12,7 +12,7 @@ class TextField(QWidget):
         heading = QLabel(label)
         heading.setBuddy(self.input)
         self.error = QLabel()
-        self.error.setStyleSheet(f"{ERROR_STYLE} font-size: 12px;")
+        self.error.setStyleSheet(f"{ERROR_STYLE} font-size: 14px;")
         # Always there, and no wider than the box, so that a message moves nothing.
         self.error.setFixedHeight(18)
         self.error.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)

@@ -180,6 +180,7 @@ volatility-surface-explorer/
       card.py                   Titled panel, shared by screens
       style.py                  Colours, stylesheet and small helpers
       icons/
+      fonts/                    Instrument Sans, and the licence it comes with
       shared_ticker.py          The ticker all screens are looking at
       loading_bar.py            Shows that a ticker is loading
       worker.py                 Runs slow work off the UI thread

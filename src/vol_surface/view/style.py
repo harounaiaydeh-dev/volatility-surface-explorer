@@ -1,12 +1,16 @@
-"""The application's look: its colours, its stylesheet and small helpers for the screens."""
+"""The application's look: colours, typeface, stylesheet and small helpers for the screens."""
 
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication, QLabel
 
 ICONS = Path(__file__).parent / "icons"
+FONTS = Path(__file__).parent / "fonts"
+
+TYPEFACE = "Instrument Sans"
+TEXT_SIZE = 15  # pixels
 
 SIDEBAR = "#0d0f14"
 BACKGROUND = "#12151b"
@@ -38,7 +42,7 @@ WARNING_STYLE = f"color: {SMILE};"
 NO_VALUE = "\N{EN DASH}"  # stands in for a number that could not be worked out
 
 _STYLESHEET = f"""
-QWidget {{ color: {TEXT}; font-size: 13px; }}
+QWidget {{ color: {TEXT}; font-size: {TEXT_SIZE}px; }}
 QMainWindow, QStackedWidget {{ background: {BACKGROUND}; }}
 QLabel {{ background: transparent; }}
 
@@ -47,7 +51,7 @@ QFrame#card {{
     border: 1px solid {BORDER};
     border-radius: 12px;
 }}
-QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 15px; font-weight: 600; }}
+QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 18px; font-weight: 600; }}
 
 QFrame#sidebar {{ background: {SIDEBAR}; border: none; border-right: 1px solid {BORDER}; }}
 QFrame#explainPanel {{
@@ -196,6 +200,7 @@ def apply_theme(app: QApplication) -> None:
     """Dark on every system, whatever its own theme is."""
     app.styleHints().setColorScheme(Qt.ColorScheme.Dark)  # for the title bar
     app.setStyle("Fusion")  # the native styles ignore parts of a stylesheet
+    app.setFont(load_typeface())
     palette = app.palette()
     for role, color in (
         (QPalette.ColorRole.Window, BACKGROUND),
@@ -211,6 +216,17 @@ def apply_theme(app: QApplication) -> None:
         palette.setColor(role, QColor(color))
     app.setPalette(palette)
     app.setStyleSheet(_STYLESHEET)
+
+
+def load_typeface() -> QFont:
+    """The app brings its own typeface, so that it looks the same on every computer."""
+    for file in sorted(FONTS.glob("*.ttf")):
+        QFontDatabase.addApplicationFont(str(file))
+    font = QFont(TYPEFACE)
+    font.setPixelSize(TEXT_SIZE)
+    # Digits of equal width, so that a number does not shift about while it changes.
+    font.setFeature(QFont.Tag("tnum"), 1)
+    return font
 
 
 def show_text(label: QLabel, text: str) -> None:

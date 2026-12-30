@@ -1,5 +1,6 @@
 import pytest
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics
+from PySide6.QtWidgets import QApplication
 
 from vol_surface.view import style
 
@@ -41,3 +42,14 @@ def test_selected_segment_is_readable() -> None:
 
 def test_smile_stands_out_from_the_card() -> None:
     assert contrast(style.SMILE, style.CARD) >= 3
+
+
+@pytest.mark.parametrize("weight", [QFont.Weight.Normal, QFont.Weight.Medium, QFont.Weight.Bold])
+def test_typeface_comes_with_the_app(weight: QFont.Weight) -> None:
+    app = QApplication.instance() or QApplication([])
+    font = style.load_typeface()
+    font.setWeight(weight)
+    assert QFontInfo(font).family() == style.TYPEFACE
+    digits = {QFontMetrics(font).horizontalAdvance(digit * 10) for digit in "0123456789"}
+    assert len(digits) == 1  # numbers line up below each other
+    app.processEvents()

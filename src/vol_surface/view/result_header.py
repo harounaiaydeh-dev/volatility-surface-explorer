@@ -60,7 +60,7 @@ class ResultHeader(QWidget):
 
 def _fact_widget(fact: Fact) -> QWidget:
     name = QLabel(fact.name)
-    name.setStyleSheet(f"{MUTED_STYLE} font-size: 12px;")
+    name.setStyleSheet(f"{MUTED_STYLE} font-size: 14px;")
     value = QLabel(fact.value)
     value.setStyleSheet("font-size: 18px; font-weight: 600;")
     widget = QWidget()

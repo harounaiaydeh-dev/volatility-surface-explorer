@@ -17,7 +17,7 @@ class GreekTile(QFrame):
         self.value.setStyleSheet("font-size: 22px; font-weight: 600;")
         self.value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.meaning = QLabel()
-        self.meaning.setStyleSheet(f"{MUTED_STYLE} font-size: 12px;")
+        self.meaning.setStyleSheet(f"{MUTED_STYLE} font-size: 14px;")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(6)
