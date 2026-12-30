@@ -84,6 +84,7 @@ volatility-surface-explorer/
       market.py                 MarketInputs (spot, rate, dividend yield)
       greeks.py                 Greeks
       surface.py                VolatilityPoint, VolatilitySurface
+      outlook.py                Volatility at the forward price, expected price range
       validation.py             Shared input checks
       pricing/
         pricing_model.py        PricingModel, GreeksCalculator (interfaces),
