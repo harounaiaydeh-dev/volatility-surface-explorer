@@ -19,10 +19,8 @@ def curve_pen(color: str, width: float = 3) -> QPen:
 class HoverPlot(pg.PlotWidget):  # type: ignore[misc]
     """Reads out whatever the mouse is over. Can mark the spot price."""
 
-    def __init__(self, bottom: str, left: str, left_axis: pg.AxisItem | None = None) -> None:
-        super().__init__(
-            background=BACKGROUND, axisItems={"left": left_axis} if left_axis else None
-        )
+    def __init__(self, bottom: str, left: str) -> None:
+        super().__init__(background=BACKGROUND)
         plot = self.getPlotItem()
         plot.setLabel("bottom", bottom, color=MUTED)
         plot.setLabel("left", left, color=MUTED)
