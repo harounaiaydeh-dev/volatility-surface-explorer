@@ -10,9 +10,9 @@ from vol_surface.view.readout import Readout
 from vol_surface.view.style import BACKGROUND, MUTED
 
 
-def curve_pen(color: str) -> QPen:
+def curve_pen(color: str, width: float = 3) -> QPen:
     """For the lines that carry the data. Without the scale they get thin on a sharp screen."""
-    pen: QPen = pg.mkPen(color, width=3 * QGuiApplication.primaryScreen().devicePixelRatio())
+    pen: QPen = pg.mkPen(color, width=width * QGuiApplication.primaryScreen().devicePixelRatio())
     return pen
 
 
