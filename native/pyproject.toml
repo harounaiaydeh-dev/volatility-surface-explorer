@@ -1,0 +1,14 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "vol-native"
+version = "0.1.0"
+description = "The binomial tree from Volatility Surface Explorer, written in C++."
+requires-python = ">=3.11"
+authors = [{ name = "Haroun Aiaydeh" }]
+
+[tool.scikit-build]
+minimum-version = "0.10"
+cmake.build-type = "Release"

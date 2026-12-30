@@ -153,7 +153,13 @@ volatility-surface-explorer/
       worker.py                 Runs slow work off the UI thread
     app/
       main.py
-  tests/                        Mirrors src/
+  native/                       Optional C++ package, vol_native
+    src/
+      binomial_tree.cpp         The same tree as binomial_tree.py, without any Python
+      bindings.cpp              Makes it callable from Python
+    CMakeLists.txt
+    pyproject.toml
+  tests/                        Mirrors src/ and native/
   docs/images/                  Screenshots for this file
   pyproject.toml
   README.md
