@@ -17,14 +17,18 @@ class Readout(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.hide()
 
-    def show_at(self, point: QPoint, value: str, *details: str) -> None:
-        """Up and to the right of the point, or wherever else on the chart there is room."""
+    def show_at(self, point: QPoint, value: str, *details: str, clear: int = 0) -> None:
+        """Up and to the right of the point, or wherever else on the chart there is room.
+
+        Stays `clear` more pixels to the side, for a mark that is wider than a point.
+        """
         lines = "".join(f'<br><span style="color: {MUTED}">{line}</span>' for line in details)
         self.setText(f"<b>{value}</b>{lines}")
         self.adjustSize()
-        x = point.x() + _GAP
+        gap = _GAP + clear
+        x = point.x() + gap
         if x + self.width() > self._chart.width():
-            x = point.x() - _GAP - self.width()
+            x = point.x() - gap - self.width()
         y = min(point.y() - _GAP - self.height(), self._chart.height() - self.height())
         self.move(max(x, 0), max(y, 0))
         self.show()

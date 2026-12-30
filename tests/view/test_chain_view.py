@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable, Iterator
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -24,6 +24,7 @@ def open_view() -> Iterator[Open]:
 
     def build(gateway: OptionsChainGateway) -> ChainView:
         view = build_chain_view(gateway, SharedTicker())
+        view.resize(1000, 700)
         view.show()
         app.processEvents()
         views.append(view)
@@ -58,6 +59,65 @@ def test_shows_the_chain_and_what_was_removed(open_view: Open) -> None:
     assert not view.header.error.isVisible()
 
 
+def hover(view: ChainView, strike: float) -> str:
+    box = view.chart.getPlotItem().vb
+    x = box.mapViewToScene(QPointF(strike, 0)).x()
+    QTest.mouseMove(view.chart.viewport(), QPoint(round(x), view.chart.height() // 2))
+    QTest.qWait(10)
+    return view.chart.readout.text() if view.chart.readout.isVisible() else ""
+
+
+def test_draws_calls_up_and_puts_down(open_view: Open) -> None:
+    view = open_view(DemoGateway(now))
+    load(view, "demo")
+    assert view.chart.isVisible()
+    expiry = view._state.expiries[view.expiry.currentIndex()]
+    assert len(expiry.strikes) == max(len(other.strikes) for other in view._state.expiries)
+    for bars, sign, side in ((view.chart.calls, 1, "call"), (view.chart.puts, -1, "put")):
+        assert list(bars.opts["x"]) == [strike.strike for strike in expiry.strikes]
+        quotes = [getattr(strike, side) for strike in expiry.strikes]
+        expected = [sign * quote.volume if quote else 0 for quote in quotes]
+        assert list(bars.opts["height"]) == expected
+        assert f"{sum(map(abs, expected)):,}" in view.legend.text()
+
+
+def test_can_show_open_interest_and_another_expiry(open_view: Open) -> None:
+    view = open_view(DemoGateway(now))
+    load(view, "demo")
+    volumes = list(view.chart.calls.opts["height"])
+    view.measure.buttons["open interest"].click()
+    held = list(view.chart.calls.opts["height"])
+    assert sum(held) > sum(volumes)
+    assert "open" in view.chart.getPlotItem().getAxis("left").labelText
+    view.expiry.setCurrentIndex(1)
+    strikes = [strike.strike for strike in view._state.expiries[1].strikes]
+    assert list(view.chart.calls.opts["x"]) == strikes
+    load(view, "demo")
+    assert view.expiry.currentIndex() == 1  # a reload keeps what was chosen
+
+
+def test_hovering_reads_both_prices_of_the_nearest_strike(open_view: Open) -> None:
+    view = open_view(DemoGateway(now))
+    load(view, "demo")
+    strikes = view._state.expiries[view.expiry.currentIndex()].strikes
+    for strike in (strikes[0], strikes[len(strikes) // 2], strikes[-1]):
+        text = hover(view, strike.strike + 1)
+        assert f"Strike {strike.strike:,.2f}" in text
+        for side in (strike.call, strike.put):
+            assert (side.summary if side else "no reliable quote") in text
+    view.chart.leaveEvent(QEvent(QEvent.Type.Leave))
+    assert not view.chart.readout.isVisible()
+
+
+def test_table_is_one_click_away(open_view: Open) -> None:
+    view = open_view(DemoGateway(now))
+    load(view, "demo")
+    assert not view.table.isVisible()
+    view.shown_as.buttons["table"].click()
+    assert view.table.isVisible()
+    assert not view.chart.isVisible()
+
+
 def test_errors_replace_the_previous_chain(open_view: Open) -> None:
     view = open_view(DemoGateway(now))
     load(view, "demo")
@@ -65,6 +125,8 @@ def test_errors_replace_the_previous_chain(open_view: Open) -> None:
     assert "NOPE" in view.header.error.text()
     assert view.table.rowCount() == 0
     assert not view.header.facts
+    assert not view.results.isVisible()
+    assert not len(view.chart.calls.opts["x"])
 
 
 class BlockingGateway(OptionsChainGateway):
