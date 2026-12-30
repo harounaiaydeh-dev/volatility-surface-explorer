@@ -65,7 +65,7 @@ def _trade_finding(trade: TradeOutputData) -> FindingState:
             f"{_action(trade)}. Going by what you buy, the {_strike(trade.sell_strike)} "
             f"{trade.option_type} should sell for at most {bid - trade.profit:,.2f}, "
             f"but its bid is {bid:,.2f}. The difference of {trade.profit:,.2f} per share "
-            "is a certain profit, before costs."
+            "would be a certain profit, but it often means that a quote is out of date."
         ),
         chart=PriceChart(
             strikes=tuple(asks),

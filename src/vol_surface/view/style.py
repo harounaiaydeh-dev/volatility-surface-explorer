@@ -22,6 +22,8 @@ ERROR = "#f0787a"
 SMILE = "#f5b352"  # the chosen expiry, on both charts
 CALLS = "#27a68f"  # these two stay apart for colour-blind readers too
 PUTS = "#8f8cf0"
+BUY = "#4f93ee"  # so do these
+SELL = "#e07b39"
 
 # Low to high volatility. One hue, so that height alone decides the colour.
 SURFACE_RAMP = ("#177564", "#1d8d79", "#27a68f", "#45c3aa", "#84dac7", "#c2efe4")
@@ -138,6 +140,17 @@ QHeaderView::up-arrow, QHeaderView::down-arrow {{
 QHeaderView::up-arrow {{ image: url("{(ICONS / "sort-up.svg").as_posix()}"); }}
 QHeaderView::down-arrow {{ image: url("{(ICONS / "sort-down.svg").as_posix()}"); }}
 QTableWidget::item {{ padding: 0 12px; border-bottom: 1px solid {FIELD}; }}
+
+QListWidget {{ background: transparent; border: none; outline: none; }}
+QListWidget::item {{
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: {MUTED};
+}}
+QListWidget::item:hover {{ color: {TEXT}; }}
+QListWidget::item:selected {{ background: {FIELD}; color: {TEXT}; }}
+QListWidget:focus::item:selected {{ border-color: {MUTED}; }}
 
 QScrollBar:vertical {{ background: transparent; width: 12px; }}
 QScrollBar:horizontal {{ background: transparent; height: 12px; }}
