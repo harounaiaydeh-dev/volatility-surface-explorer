@@ -45,7 +45,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** Too few valid quotes or expiries to build a surface.
 
 ### UC5: Check for arbitrage
-- **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. It lists each one with the options involved and, where there is a trade, its profit per share. The rules are explained in [the math](#the-math).
+- **Main flow:** The app looks for option prices that contradict each other, such as a call that costs more than a call with the same expiry and a lower strike, and for places where the surface does so. It lists each one with the options involved and, where there is a trade, its profit per share. Choosing one shows it on a chart, with the fair price limit and how far the quote is above it. The rules are explained in [the math](#the-math).
 - **Error cases:** The same as loading a chain (UC2). Finding nothing is a normal result, and the app says so.
 
 ## Architecture
@@ -145,6 +145,7 @@ volatility-surface-explorer/
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
       chain_plot.py             Calls and puts by strike
+      finding_plots.py          Why an arbitrage finding is a problem
       hover_plot.py             What the 2D charts share
       expiry_picker.py          List of expiry dates
       readout.py                Label that follows the mouse over a chart
