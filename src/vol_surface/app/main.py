@@ -201,10 +201,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         gateway, ticker = build_live_gateway(Path(cache_folder) / "chains.sqlite"), SharedTicker()
 
     window = MainWindow(build_explain_panel(OllamaModel(args.ai_model)))
-    window.add_screen(build_pricing_view(), "Pricing", "pricing")
-    window.add_screen(build_chain_view(gateway, ticker), "Options chain", "chain")
-    window.add_screen(build_surface_view(gateway, ticker), "Volatility surface", "surface")
-    window.add_screen(build_arbitrage_view(gateway, ticker), "Arbitrage", "arbitrage")
+    window.add_screen(build_pricing_view(), "Price")
+    for title, screen in (
+        ("Chain", build_chain_view(gateway, ticker)),
+        ("Surface", build_surface_view(gateway, ticker)),
+        ("Arbitrage", build_arbitrage_view(gateway, ticker)),
+    ):
+        window.add_screen(screen, title, screen.bar)
     window.show()
     return app.exec()
 

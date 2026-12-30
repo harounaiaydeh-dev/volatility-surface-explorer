@@ -35,6 +35,7 @@ def build(view: SurfaceView, ticker: str) -> None:
     QTest.mouseClick(view.bar.button, Qt.MouseButton.LeftButton)
     for _ in range(500):  # up to 5 seconds, handling Qt events meanwhile
         if view.bar.button.isEnabled():
+            QTest.qWait(50)  # until everything has its final place
             return
         QTest.qWait(10)
     pytest.fail("the surface did not finish building")

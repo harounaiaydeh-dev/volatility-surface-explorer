@@ -4,11 +4,9 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QShowEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QWidget
 
-from vol_surface.view.loading_bar import LoadingBar
 from vol_surface.view.shared_ticker import SharedTicker
-from vol_surface.view.style import MUTED_STYLE
 from vol_surface.view.worker import Worker
 
 
@@ -19,6 +17,7 @@ class TickerBar(QWidget):
     """
 
     started = Signal()
+    finished = Signal()  # with or without an error
     failed = Signal()  # the task raised an unexpected error
 
     def __init__(self, task: Callable[[str], None], shared: SharedTicker) -> None:
@@ -31,27 +30,18 @@ class TickerBar(QWidget):
         self._worker.failed.connect(self._fail)
 
         self.ticker = QLineEdit(shared.text)
-        self.ticker.setPlaceholderText("Ticker, such as AAPL")
-        self.ticker.setFixedWidth(260)
+        self.ticker.setPlaceholderText("Ticker")
+        self.ticker.setFixedWidth(150)
         self.ticker.returnPressed.connect(self._submit)
         self.button = QPushButton("Load")
         self.button.clicked.connect(self._submit)
-        self.progress = QLabel("Loading. Tickers with many expiries can take a while.")
-        self.progress.setStyleSheet(MUTED_STYLE)
-        self.progress.setVisible(False)
-        self.loading = LoadingBar()
 
-        row = QHBoxLayout()
-        row.setSpacing(12)
-        row.addWidget(self.ticker)
-        row.addWidget(self.button)
-        row.addWidget(self.progress)
-        row.addStretch()
-        layout = QVBoxLayout(self)
+        layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
-        layout.addLayout(row)
-        layout.addWidget(self.loading)
+        layout.addWidget(self.ticker)
+        layout.addWidget(self.button)
+        layout.addStretch()
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
@@ -71,21 +61,14 @@ class TickerBar(QWidget):
 
     def _run(self) -> None:
         self._handled = self._shared.requests
-        self._set_busy(True)
+        self.button.setEnabled(False)
         self.started.emit()
         ticker = self._shared.text
         self._worker.start(lambda: self._task(ticker))
 
-    def _set_busy(self, busy: bool) -> None:
-        self.button.setEnabled(not busy)
-        self.progress.setVisible(busy)
-        if busy:
-            self.loading.start()
-        else:
-            self.loading.stop()
-
     def _finish(self) -> None:
-        self._set_busy(False)
+        self.button.setEnabled(True)
+        self.finished.emit()
         self._catch_up()  # another screen may have asked for a new ticker meanwhile
 
     def _fail(self) -> None:

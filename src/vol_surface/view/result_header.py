@@ -1,10 +1,11 @@
-"""What the screens that load a ticker say above their results."""
+"""What the screens that load a ticker say above their results, and while they load."""
 
 from collections.abc import Sequence
 
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from vol_surface.interface_adapters.chain_text import Fact
+from vol_surface.view.loading_bar import LoadingBar
 from vol_surface.view.style import ERROR_STYLE, MUTED_STYLE, show_text
 
 
@@ -15,6 +16,10 @@ class ResultHeader(QWidget):
         super().__init__()
         self.hint = QLabel(hint)
         self.hint.setStyleSheet(MUTED_STYLE)
+        self.loading = LoadingBar()
+        self.progress = QLabel("Loading. Tickers with many expiries can take a while.")
+        self.progress.setStyleSheet(MUTED_STYLE)
+        self.progress.hide()
         self.error = QLabel()
         self.error.setStyleSheet(ERROR_STYLE)
         self.notice = QLabel()
@@ -30,7 +35,8 @@ class ResultHeader(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
-        for label in (self.hint, self.error, self.notice):
+        layout.addWidget(self.loading)
+        for label in (self.progress, self.hint, self.error, self.notice):
             label.setWordWrap(True)
             layout.addWidget(label)
         layout.addWidget(self._strip)
@@ -44,8 +50,14 @@ class ResultHeader(QWidget):
         self._show_facts(facts)
         self.hint.setVisible(not (error or facts))
 
-    def hide_hint(self) -> None:
+    def start_loading(self) -> None:
         self.hint.hide()
+        self.progress.show()
+        self.loading.start()
+
+    def stop_loading(self) -> None:
+        self.progress.hide()
+        self.loading.stop()
 
     def _show_facts(self, facts: Sequence[Fact]) -> None:
         while item := self._strip_layout.takeAt(0):

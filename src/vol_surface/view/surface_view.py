@@ -42,11 +42,13 @@ class SurfaceView(ExplainableScreen):
     ) -> None:
         super().__init__()
         self._state = view_model.state
+        # Not part of the layout, because the window shows it at the top.
         self.bar = TickerBar(controller.build, ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
         self.header = ResultHeader("Enter a ticker to see its volatility surface.")
-        self.bar.started.connect(self.header.hide_hint)
+        self.bar.started.connect(self.header.start_loading)
+        self.bar.finished.connect(self.header.stop_loading)
 
         self.surface = SurfacePlot()
         self.expiry = ExpiryPicker()
@@ -88,7 +90,6 @@ class SurfaceView(ExplainableScreen):
         self.charts.setSizes([640, 440])
 
         layout = QVBoxLayout(self)
-        layout.addWidget(self.bar)
         layout.addWidget(self.header)
         layout.addWidget(self.charts, 1)
         layout.addStretch(0)

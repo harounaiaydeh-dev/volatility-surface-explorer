@@ -146,16 +146,16 @@ def test_loading_keeps_the_window_responsive_and_runs_once(open_view: Open) -> N
     assert view.header.hint.isVisible()
     QTest.keyClicks(view.bar.ticker, "demo")
     QTest.keyClick(view.bar.ticker, Qt.Key.Key_Return)
-    assert view.bar.progress.isVisible()
-    assert view.bar.loading.running
+    assert view.header.progress.isVisible()
+    assert view.header.loading.running
     assert not view.header.hint.isVisible()
     QTest.keyClick(view.bar.ticker, Qt.Key.Key_Return)  # ignored while loading
     gateway.release.set()
     wait(view)
     assert len(gateway.threads) == 1
     assert gateway.threads[0] is not threading.main_thread()
-    assert not view.bar.progress.isVisible()
-    assert not view.bar.loading.running
+    assert not view.header.progress.isVisible()
+    assert not view.header.loading.running
     assert view.table.rowCount() > 0
 
 

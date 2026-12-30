@@ -1,6 +1,8 @@
 """The application's main window."""
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -12,22 +14,22 @@ from PySide6.QtWidgets import (
 
 from vol_surface.view.explain_panel import WIDTH, ExplainPanel
 from vol_surface.view.explainable_screen import ExplainableScreen
-from vol_surface.view.sidebar import Sidebar
+from vol_surface.view.navigation import Navigation
+
+MARGIN = 32  # pixels on either side of the window
 
 
 class MainWindow(QMainWindow):
-    """Shows one screen at a time, chosen from the sidebar, and explains it if asked to."""
+    """Shows one screen at a time, chosen along the top, and explains it if asked to."""
 
     def __init__(self, panel: ExplainPanel | None = None) -> None:
         super().__init__()
         self.setWindowTitle("Volatility Surface Explorer")
         self.resize(1240, 800)
-        self.sidebar = Sidebar("Volatility Surface Explorer")
-        self.sidebar.selected.connect(self._show_screen)
-        self.heading = QLabel()
-        self.heading.setObjectName("screenTitle")
+        self.navigation = Navigation()
+        self.navigation.selected.connect(self._show_screen)
+        self.tools = QStackedWidget()  # what belongs to the shown screen, at the top left
         self.screens = QStackedWidget()
-        self._titles: list[str] = []
         self.panel = panel
         self._grown = 0  # pixels the window was made wider for the panel
         self.explain = QPushButton("Explain")
@@ -37,45 +39,54 @@ class MainWindow(QMainWindow):
         self.explain.setToolTip(
             self.explain.shortcut().toString(self.explain.shortcut().SequenceFormat.NativeText)
         )
+        policy = self.explain.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)  # or the names would not be in the middle
+        self.explain.setSizePolicy(policy)
         self.explain.setVisible(panel is not None)
         self.explain.toggled.connect(self._show_panel)
 
+        top = QGridLayout()
+        top.setContentsMargins(MARGIN, 0, MARGIN, 0)
+        top.addWidget(self.tools, 0, 0)
+        top.addWidget(self.navigation, 0, 1)
+        top.addWidget(self.explain, 0, 2, Qt.AlignmentFlag.AlignRight)
+        for side in (0, 2):  # equally wide, which keeps the names in the middle
+            top.setColumnStretch(side, 1)
         content = QVBoxLayout()
-        content.setContentsMargins(24, 20, 24, 24)
-        content.setSpacing(16)
-        top = QHBoxLayout()
-        top.addWidget(self.heading)
-        top.addStretch(1)
-        top.addWidget(self.explain)
-        content.addLayout(top)
-        content.addWidget(self.screens, 1)
-        central = QWidget()
-        layout = QHBoxLayout(central)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        self._layout = layout
-        layout.addWidget(self.sidebar)
-        layout.addLayout(content, 1)
+        content.setContentsMargins(MARGIN, 0, MARGIN, 0)
+        content.addWidget(self.screens)
+        self._row = QHBoxLayout()
+        self._row.setSpacing(0)
+        self._row.addLayout(content, 1)
         if panel is not None:
             panel.setVisible(False)
-            layout.addWidget(panel)
+            self._row.addWidget(panel)
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        layout.setContentsMargins(0, 16, 0, 24)
+        layout.setSpacing(12)
+        layout.addLayout(top)
+        layout.addLayout(self._row, 1)
         self.setCentralWidget(central)
 
-    def add_screen(self, screen: QWidget, title: str, icon: str) -> None:
-        """Add a screen. `icon` names a file in the icons folder."""
+    def add_screen(self, screen: QWidget, title: str, tools: QWidget | None = None) -> None:
+        """Add a screen. Without `tools`, the top left shows the name of the app."""
         layout = screen.layout()
         if layout is not None:  # the window already leaves space around every screen
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(12)
         if isinstance(screen, ExplainableScreen):
             screen.context_changed.connect(self._explain_screen)
+        if tools is None:
+            tools = QLabel(self.windowTitle())
+            tools.setObjectName("appTitle")
         self.screens.addWidget(screen)
-        self._titles.append(title)
-        self.sidebar.add(title, icon)
+        self.tools.addWidget(tools)
+        self.navigation.add(title)
 
     def _show_screen(self, position: int) -> None:
         self.screens.setCurrentIndex(position)
-        self.heading.setText(self._titles[position])
+        self.tools.setCurrentIndex(position)
         self._explain_screen()
 
     def _show_panel(self, shown: bool) -> None:
@@ -84,7 +95,7 @@ class MainWindow(QMainWindow):
         before = self.width()  # showing the panel can make the window wider by itself
         self.panel.setVisible(shown)
         self._explain_screen()
-        for layout in (self._layout, self.layout()):
+        for layout in (self._row, self.layout()):
             if layout is not None:
                 layout.activate()  # or it does not know yet how narrow the window can be
         if shown and not (self.isMaximized() or self.isFullScreen()):

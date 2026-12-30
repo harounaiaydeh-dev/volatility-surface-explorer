@@ -53,7 +53,6 @@ QFrame#card {{
 }}
 QLabel#cardTitle, QLabel#sectionTitle {{ font-size: 18px; font-weight: 600; }}
 
-QFrame#sidebar {{ background: {SIDEBAR}; border: none; border-right: 1px solid {BORDER}; }}
 QFrame#explainPanel {{
     background: {SIDEBAR};
     border: none;
@@ -70,8 +69,7 @@ QPushButton#explain {{
 QPushButton#explain:hover {{ border-color: {MUTED}; }}
 QPushButton#explain:focus {{ border-color: {TEXT}; }}
 QPushButton#explain:checked {{ color: {ACCENT}; border-color: {ACCENT}; }}
-QLabel#appTitle {{ font-size: 15px; font-weight: 700; padding: 0 12px; }}
-QLabel#screenTitle {{ font-size: 24px; font-weight: 600; }}
+QLabel#appTitle {{ font-size: 18px; font-weight: 600; }}
 
 QLineEdit, QComboBox {{
     background: {FIELD};
@@ -116,13 +114,11 @@ QPushButton#navigation {{
     background: transparent;
     color: {MUTED};
     border-color: transparent;
-    padding: 0 12px;
+    padding: 0 14px;
     min-height: 38px;
-    text-align: left;
-    font-weight: 500;
+    font-size: 16px;
 }}
-QPushButton#navigation:hover {{ background: {CARD}; color: {TEXT}; }}
-QPushButton#navigation:checked {{ background: {FIELD}; color: {TEXT}; }}
+QPushButton#navigation:hover, QPushButton#navigation:checked {{ color: {TEXT}; }}
 QPushButton#navigation:focus {{ border-color: {MUTED}; }}
 
 QFrame#segments {{ background: {FIELD}; border: 1px solid {BORDER}; border-radius: 8px; }}

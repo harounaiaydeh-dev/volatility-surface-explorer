@@ -55,10 +55,10 @@ def window(model: FakeModel) -> Iterator[MainWindow]:
     app = QApplication.instance() or QApplication([])
     window = MainWindow(build_explain_panel(model))
     gateway, ticker = DemoGateway(now), SharedTicker("DEMO")
-    window.add_screen(build_pricing_view(), "Pricing", "pricing")
-    window.add_screen(build_chain_view(gateway, ticker), "Options chain", "chain")
-    window.add_screen(build_surface_view(gateway, ticker), "Volatility surface", "surface")
-    window.add_screen(build_arbitrage_view(gateway, ticker), "Arbitrage", "arbitrage")
+    window.add_screen(build_pricing_view(), "Pricing")
+    for build in (build_chain_view, build_surface_view, build_arbitrage_view):
+        screen = build(gateway, ticker)
+        window.add_screen(screen, "Screen", screen.bar)
     window.resize(1000, 700)
     window.show()
     app.processEvents()
@@ -130,7 +130,7 @@ def test_explains_without_a_model(window: MainWindow, panel: ExplainPanel) -> No
 def test_follows_the_screens(window: MainWindow, panel: ExplainPanel) -> None:
     expected = ("busiest call", "Protection against a fall", "The chosen problem")
     for position, text in enumerate(expected, start=1):
-        window.sidebar._group.button(position).click()
+        window.navigation._group.button(position).click()
         until(lambda text=text: text in panel.about.text())  # type: ignore[misc]
 
 
@@ -204,12 +204,12 @@ def test_every_screen_has_its_own_conversation(
     window: MainWindow, panel: ExplainPanel, model: FakeModel
 ) -> None:
     ask_and_wait(panel, "About pricing?")
-    window.sidebar._group.button(1).click()
+    window.navigation._group.button(1).click()
     assert panel.exchanges == []
     until(lambda: "busiest" in panel.about.text())
     ask_and_wait(panel, "About the chain?")
     assert "About pricing?" not in [message.text for message in model.messages]
-    window.sidebar._group.button(0).click()
+    window.navigation._group.button(0).click()
     assert [exchange.question.text() for exchange in panel.exchanges] == ["About pricing?"]
 
 

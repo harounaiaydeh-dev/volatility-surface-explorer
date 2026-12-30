@@ -43,11 +43,13 @@ class ArbitrageView(ExplainableScreen):
         ticker: SharedTicker,
     ) -> None:
         super().__init__()
+        # Not part of the layout, because the window shows it at the top.
         self.bar = TickerBar(controller.check, ticker)
         self.bar.failed.connect(self._show_unexpected_error)
 
         self.header = ResultHeader("Enter a ticker to check its prices for arbitrage.")
-        self.bar.started.connect(self.header.hide_hint)
+        self.bar.started.connect(self.header.start_loading)
+        self.bar.finished.connect(self.header.stop_loading)
         self._state = view_model.state
         self.findings = WrappedList()
         self.findings.currentRowChanged.connect(self._explain)
@@ -76,7 +78,6 @@ class ArbitrageView(ExplainableScreen):
         results.addWidget(self._pages, 1)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(self.bar)
         layout.addWidget(self.header)
         layout.addWidget(self.results, 1)
         layout.addStretch(0)  # keeps the rest at the top while the results are hidden

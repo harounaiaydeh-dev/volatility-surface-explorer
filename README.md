@@ -155,7 +155,7 @@ volatility-surface-explorer/
       ollama_model.py           Implements LanguageModel
     view/
       main_window.py
-      sidebar.py                Navigation between screens
+      navigation.py             Names of the screens, along the top
       pricing_view.py
       chain_view.py
       surface_view.py
