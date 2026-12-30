@@ -145,7 +145,7 @@ volatility-surface-explorer/
       surface_plot.py           3D surface chart
       smile_plot.py             2D smile chart
       chain_plot.py             Calls and puts by strike
-      strike_plot.py            What the two charts above share
+      hover_plot.py             What the 2D charts share
       expiry_picker.py          List of expiry dates
       readout.py                Label that follows the mouse over a chart
       result_header.py          Key figures above a ticker's results

@@ -6,7 +6,7 @@ import numpy as np
 import pyqtgraph as pg
 
 from vol_surface.interface_adapters.load_chain.state import QuoteState, StrikeState
-from vol_surface.view.strike_plot import StrikePlot
+from vol_surface.view.hover_plot import HoverPlot
 from vol_surface.view.style import CALLS, FIELD, MUTED, PUTS
 
 _BAR_SHARE = 0.7  # of the distance between two strikes
@@ -24,11 +24,11 @@ class _CountAxis(pg.AxisItem):  # type: ignore[misc]
         return [f"{abs(value):,.0f}" if float(value).is_integer() else "" for value in values]
 
 
-class ChainPlot(StrikePlot):
+class ChainPlot(HoverPlot):
     """Calls go up and puts go down from each strike. Hover anywhere to read the nearest one."""
 
     def __init__(self) -> None:
-        super().__init__("Contracts", _CountAxis())
+        super().__init__("Strike", "Contracts", _CountAxis())
         self._strikes: tuple[StrikeState, ...] = ()
         self._bar_width = 1.0
         self.calls = pg.BarGraphItem(x=[], height=[], width=1, brush=CALLS, pen=None)
@@ -77,10 +77,10 @@ class ChainPlot(StrikePlot):
             bars.setOpts(x=[], height=[])
         self._show_spot(None)
 
-    def _read(self, strike: float) -> None:
+    def _read(self, x: float) -> None:
         if not self._strikes:
             return
-        index = min(range(len(self._strikes)), key=lambda i: abs(self._strikes[i].strike - strike))
+        index = min(range(len(self._strikes)), key=lambda i: abs(self._strikes[i].strike - x))
         nearest = self._strikes[index]
         reach = self._bar_width / _BAR_SHARE / 2
         self._highlight.setRegion((nearest.strike - reach, nearest.strike + reach))

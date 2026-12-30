@@ -4,15 +4,15 @@ import numpy as np
 import pyqtgraph as pg
 
 from vol_surface.interface_adapters.build_surface.state import SmileState
-from vol_surface.view.strike_plot import StrikePlot
+from vol_surface.view.hover_plot import HoverPlot
 from vol_surface.view.style import BORDER, CARD, SMILE, TEXT
 
 
-class SmilePlot(StrikePlot):
+class SmilePlot(HoverPlot):
     """Hover anywhere to read the nearest strike."""
 
     def __init__(self) -> None:
-        super().__init__("Implied volatility (%)")
+        super().__init__("Strike", "Implied volatility (%)")
         self.curve = pg.PlotDataItem(
             pen=pg.mkPen(SMILE, width=2),
             symbol="o",
@@ -38,11 +38,11 @@ class SmilePlot(StrikePlot):
         self.curve.setData([], [])
         self._show_spot(None)
 
-    def _read(self, strike: float) -> None:
+    def _read(self, x: float) -> None:
         strikes, volatilities = self.curve.getData()
         if strikes is None or not len(strikes):
             return
-        nearest = np.argmin(np.abs(strikes - strike))
+        nearest = np.argmin(np.abs(strikes - x))
         strike, volatility = float(strikes[nearest]), float(volatilities[nearest])
         self._crosshair.setValue(strike)
         self._crosshair.setVisible(True)

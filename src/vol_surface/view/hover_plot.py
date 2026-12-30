@@ -1,4 +1,4 @@
-"""The common part of the 2D charts that have strikes along the bottom."""
+"""The common part of the 2D charts."""
 
 from abc import abstractmethod
 
@@ -10,14 +10,14 @@ from vol_surface.view.readout import Readout
 from vol_surface.view.style import BORDER, CARD, MUTED
 
 
-class StrikePlot(pg.PlotWidget):  # type: ignore[misc]
-    """Marks the spot price, and reads out whatever the mouse is over."""
+class HoverPlot(pg.PlotWidget):  # type: ignore[misc]
+    """Reads out whatever the mouse is over. Can mark the spot price."""
 
-    def __init__(self, left_label: str, left_axis: pg.AxisItem | None = None) -> None:
+    def __init__(self, bottom: str, left: str, left_axis: pg.AxisItem | None = None) -> None:
         super().__init__(background=CARD, axisItems={"left": left_axis} if left_axis else None)
         plot = self.getPlotItem()
-        plot.setLabel("bottom", "Strike", color=MUTED)
-        plot.setLabel("left", left_label, color=MUTED)
+        plot.setLabel("bottom", bottom, color=MUTED)
+        plot.setLabel("left", left, color=MUTED)
         plot.showGrid(x=True, y=True, alpha=0.15)
         plot.hideButtons()
         plot.setMenuEnabled(False)
@@ -35,10 +35,11 @@ class StrikePlot(pg.PlotWidget):  # type: ignore[misc]
             labelOpts={"position": 0.95, "color": MUTED},
         )
         plot.addItem(self.spot)
+        self._show_spot(None)
 
     @abstractmethod
-    def _read(self, strike: float) -> None:
-        """Describe what is nearest to `strike`, which can be anywhere along the axis."""
+    def _read(self, x: float) -> None:
+        """Describe what is nearest to `x`, which can be anywhere along the bottom axis."""
 
     def _stop_reading(self) -> None:
         self.readout.hide()
@@ -48,8 +49,8 @@ class StrikePlot(pg.PlotWidget):  # type: ignore[misc]
             self.spot.setValue(spot)
         self.spot.setVisible(spot is not None)
 
-    def _on_screen(self, strike: float, height: float) -> QPoint:
-        point: QPointF = self.getPlotItem().vb.mapViewToScene(QPointF(strike, height))
+    def _on_screen(self, x: float, y: float) -> QPoint:
+        point: QPointF = self.getPlotItem().vb.mapViewToScene(QPointF(x, y))
         return point.toPoint()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
