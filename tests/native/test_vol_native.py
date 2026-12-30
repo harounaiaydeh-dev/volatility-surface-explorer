@@ -97,3 +97,7 @@ def test_never_returns_a_price_built_on_infinity(changes: dict[str, float]) -> N
 def test_inputs_must_be_named() -> None:
     with pytest.raises(TypeError):
         vol_native.binomial_price(*INPUTS.values())
+
+
+def test_says_which_compiler_built_it() -> None:
+    assert vol_native.compiler
