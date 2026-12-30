@@ -4,7 +4,7 @@ A desktop app that prices options, solves for the volatility the market is imply
 
 > **Status:** all planned milestones are finished. Ideas for later are in the [roadmap](#roadmap).
 
-![The volatility surface, with the smiles of two expiries beside it](docs/images/surface.png)
+![The volatility surface, with the smiles of two expiries beside it and the expected price range below](docs/images/surface.png)
 
 ## What it does
 
@@ -14,19 +14,15 @@ The app is for learning and analysis. It does not place trades or give investmen
 
 ### Pricing
 
-![An option's price and Greeks beside the form](docs/images/pricing.png)
+![An option's price in large type, above a chart of what it is worth at other stock prices](docs/images/pricing.png)
 
 ### Options chain
 
 ![Calls going up and puts going down from each strike](docs/images/chain.png)
 
-### Expected price range
-
-![The range that options expect, widening with time](docs/images/range.png)
-
 ### Arbitrage checks
 
-![Three problems caused by one overpriced call](docs/images/arbitrage.png)
+![One call priced above the line that the others follow](docs/images/arbitrage.png)
 
 ### Explanations
 
@@ -41,7 +37,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** A spot, strike, expiry or volatility that is not positive; a missing or non-numeric field.
 
 ### UC2: Load an options chain
-- **Main flow:** The user enters a ticker. The app fetches the chain, filters out bad quotes, and shows what remains along with how many quotes were removed and why. The user picks an expiry date on a line in time. A chart compares the volume or open interest of calls and puts at each strike, and a heading says which there is more of. A table lists the quotes for that date.
+- **Main flow:** The user enters a ticker, or clicks one of the examples that are shown until then. The app fetches the chain, filters out bad quotes, and shows what remains along with how many quotes were removed and why. The user picks an expiry date on a line in time. A chart compares the volume or open interest of calls and puts at each strike, and a heading says which there is more of. A table lists the quotes for that date.
 - **Error cases:** Unknown ticker; a ticker with no listed options; no connection (saved data is used if available, and the user is told how old it is).
 
 ### UC3: Solve for implied volatility
@@ -57,7 +53,7 @@ The screenshots show the built-in demo data.
 - **Error cases:** The same as loading a chain (UC2). Finding nothing is a normal result, and the app says so.
 
 ### UC6: Explain a screen
-- **Main flow:** The user opens a panel beside any screen, which says in plain words what is on it. The user can then ask questions. A language model answers from the figures on that screen, and the app points out any figure in the answer that is not there. Each screen keeps its own conversation until the app closes.
+- **Main flow:** The user opens a panel beside any screen, which says in plain words what is on it. The user can then ask questions. A language model answers from the figures on that screen, and the app points out any figure in the answer that is not there. A few questions can be asked with one click. Each screen keeps its own conversation until the app closes.
 - **Error cases:** Ollama is not running, or does not have the model; an answer that breaks off. The panel says what to do, and the built-in explanation works without a model.
 
 ## Architecture
@@ -176,6 +172,8 @@ volatility-surface-explorer/
       readout.py                Label that follows the mouse over a chart
       result_header.py          Key figures above a ticker's results
       ticker_bar.py             Ticker box that runs a task in the background
+      start_page.py             What a screen shows until a ticker is loaded
+      sketches.py               Drawings for that
       text_table.py             Read-only table, shared by screens
       greek_tile.py             One Greek on the pricing screen
       value_plot.py             What an option is worth at each stock price
@@ -289,7 +287,7 @@ The first three compare quotes of the same type and expiry, buying at the ask an
 
 ### Assumptions and limits
 - The surface treats every option as **American**, which is right for US single stocks. Options on some indices are **European**, so their volatilities would come out slightly too low.
-- Monte Carlo Greeks are estimates, like its price, and change slightly each time.
+- Monte Carlo Greeks are estimates, like its price. They use the same random numbers every time, so the same inputs give the same results.
 - The surface uses a tree with 200 steps, which puts its volatilities within about 0.05 percentage points of a much finer tree.
 - Interest rate and dividend yield are treated as constant.
 - Free market data may be delayed or stale, which is why quotes are filtered before solving.
